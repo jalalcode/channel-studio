@@ -6,6 +6,7 @@ import { PLATFORMS, today } from '../lib/stages'
 import { copyText } from '../lib/copy'
 import JobProgress from './JobProgress'
 import ShotEditor from './ShotEditor'
+import { useKinds } from './KindPicker'
 import VideoPlayer from './VideoPlayer'
 
 const CHECKS = ['الفكرة تعجب جمهوري فعلًا', 'الخطاف يمسك من أول ثانيتين', 'اللهجة والممنوعات مطبّقة']
@@ -27,6 +28,7 @@ export default function StageAction({ video: v }) {
   const { data: studio } = useStudio()
   const [date, setDate] = useState(v.date || today())
   const [shots, setShots] = useState(false)
+  const kind = useKinds().byId[v.kind]
   const motion = meta?.video_style === 'motion'
   const ai = meta?.ai_enabled
   const running = v.job.status === 'running'
@@ -36,14 +38,14 @@ export default function StageAction({ video: v }) {
   switch (v.stage) {
     case 0:
       return (
-        <Box title="الفكرة جاهزة؟ خلّ الكاتب يشتغل" text={`وكيل الكاتب يكتب سكربت ${studio?.channel.len ?? 45} ثانية حسب CLAUDE.md.`}>
+        <Box title="الفكرة جاهزة؟ خلّ الكاتب يشتغل" text={`وكيل الكاتب يكتب سكربت ${studio?.channel.len ?? 45} ثانية حسب CLAUDE.md${kind ? ` بهيكل «${kind.name}»: ${kind.desc}` : ''}.`}>
           <div className="flex flex-wrap gap-2">
             {ai && (
               <button className="btn btn-pri" disabled={write.isPending} onClick={() => write.mutate(v.id)}>
                 <Sparkles className="size-4" /> {write.isPending ? 'الكاتب يكتب…' : 'اكتب السكربت مع Claude'}
               </button>
             )}
-            <button className={`btn ${ai ? '' : 'btn-pri'}`} onClick={() => run('template', { toast: false })}>ابدأ من قالب</button>
+            <button className={`btn ${ai ? '' : 'btn-pri'}`} onClick={() => run('template', { toast: false })}>{kind ? `ابدأ من هيكل «${kind.name}»` : 'ابدأ من قالب'}</button>
           </div>
         </Box>
       )

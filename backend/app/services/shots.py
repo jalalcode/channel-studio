@@ -10,7 +10,7 @@ from pathlib import Path
 
 from app.core.config import get_settings
 from app.models import Video
-from app.services import media_tools, storyboard, texts, tts
+from app.services import kinds, media_tools, storyboard, texts, tts
 from app.services.script_parser import Scene, parse_script, script_hash
 
 log = logging.getLogger(__name__)
@@ -24,7 +24,7 @@ def _path(video_id: str) -> Path:
 
 
 def _auto_key(v: Video) -> str:
-    return script_hash(v.script, "ai" if get_settings().ai_on else "auto", storyboard.VERSION)
+    return script_hash(v.script, "ai" if get_settings().ai_on else "auto", storyboard.VERSION, kinds.valid(v.kind))
 
 
 def _script_key(v: Video) -> str:
@@ -54,7 +54,7 @@ async def design(v: Video, st: dict, scenes: list[Scene], fresh: bool = False) -
     """The cached design, or a new one (Claude, else automatic)."""
     if not fresh and (hit := cached(v, scenes)):
         return hit
-    designs, by = await storyboard.design(scenes, texts.claude_md(st), get_settings().ai_on)
+    designs, by = await storyboard.design(scenes, texts.claude_md(st), get_settings().ai_on, kinds.get(v.kind))
     _write(v, designs, by)
     return designs, by
 
@@ -92,11 +92,15 @@ def timing(v: Video, scenes: list[Scene]) -> tuple[list[list[dict]], list[float]
     return words, durations, False
 
 
-def preview_story(designs: list[dict], words: list[list[dict]], durations: list[float]) -> dict:
+def story_theme(v: Video) -> dict[str, str]:
+    return kinds.theme(v.kind, get_settings().accent_color)
+
+
+def preview_story(designs: list[dict], words: list[list[dict]], durations: list[float], theme: dict) -> dict:
     """The render's story, with fonts served over http so the browser preview can load them."""
     from app.motion import render as motion
 
-    story = motion.build_story(designs, words, durations, get_settings().accent_color)
+    story = motion.build_story(designs, words, durations, theme)
     story["fonts"] = {"bold": "/motion-fonts/ReadexPro-Bold.ttf", "medium": "/motion-fonts/ReadexPro-Medium.ttf"}
     # the editor picks any icon, so the preview needs them all
     story["icons"] = storyboard.icons()

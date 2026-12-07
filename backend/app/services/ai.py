@@ -42,11 +42,12 @@ async def _ask(prompt: str, max_tokens: int = 4000, schema: dict | None = None) 
     return "".join(b.text for b in msg.content if b.type == "text").strip()
 
 
-async def ideas(rules: str, existing: list[str]) -> list[str]:
+async def ideas(rules: str, existing: list[str], kind: dict | None = None) -> list[str]:
+    form = f"كل الأفكار من نوع «{kind['name']}» ({kind['desc']}).\n" if kind else ""
     text = await _ask(
         "أنت وكيل المسوّق لقناة فيديوهات قصيرة.\n"
         f"قواعد القناة (CLAUDE.md):\n{rules}\n\n"
-        f"اقترح 5 أفكار فيديو جديدة لا تكرر هذه العناوين: {' | '.join(existing)}.\n"
+        f"اقترح 5 أفكار فيديو جديدة لا تكرر هذه العناوين: {' | '.join(existing)}.\n" + form +
         "كل فكرة عنوان قصير جذاب أقل من 70 حرفًا باللهجة المطلوبة. "
         "أعد مصفوفة JSON من النصوص فقط بدون أي شرح.",
         1500,
@@ -62,11 +63,12 @@ async def ideas(rules: str, existing: list[str]) -> list[str]:
     return out
 
 
-async def script(rules: str, title: str, seconds: int) -> str:
+async def script(rules: str, title: str, seconds: int, kind: dict) -> str:
     text = await _ask(
         "أنت وكيل الكاتب لقناة فيديوهات قصيرة.\n"
         f"قواعد القناة (CLAUDE.md):\n{rules}\n\n"
         f"اكتب سكربت فيديو عمودي مدته {seconds} ثانية عن: «{title}».\n"
+        f"نوع الفيديو «{kind['name']}»: {kind['writer']}\n"
         "الصيغة: سطر لكل مشهد هكذا: مشهد N (من-إلىث): النص المنطوق | على الشاشة: كلمة أو كلمتان.\n"
         "ابدأ بخطاف قوي في أول ثانيتين واختم بجملة الختام. أعد السكربت فقط."
     )
@@ -75,7 +77,8 @@ async def script(rules: str, title: str, seconds: int) -> str:
     return text
 
 
-async def storyboard(rules: str, narrations: list[str], icons: list[str], schema: dict) -> list[dict]:
+async def storyboard(rules: str, narrations: list[str], icons: list[str], schema: dict,
+                     kind: dict | None = None) -> list[dict]:
     """Claude splits each scene into beats (the app sanitizes whatever comes back)."""
     blocks = []
     for i, text in enumerate(narrations):
@@ -100,7 +103,8 @@ async def storyboard(rules: str, narrations: list[str], icons: list[str], schema
         f"أسماء الأيقونات المسموحة: {', '.join(icons)}.\n"
         "اجعل title هو الغالب، ونوّع بالبقية حين يناسب المعنى (قائمة لما يُعدّد، رقم لما فيه رقم، أيقونة لأداة أو شيء). "
         "لا تكرر نفس النوع غير title في لقطتين متتاليتين. النصوص قصيرة جدًا (أقل من 6 كلمات) وبنفس لهجة السكربت. "
-        "أعد JSON فقط.",
+        + (f"نوع الفيديو «{kind['name']}»: {kind['designer']}\n" if kind else "")
+        + "أعد JSON فقط.",
         8000,
         schema,
     )

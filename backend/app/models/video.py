@@ -23,6 +23,7 @@ class Video(SQLModel, table=True):
     plat: list[str] = Field(default_factory=list, sa_column=Column(JSON))
     created_at: datetime = Field(default_factory=_now)
     deleted: bool = False
+    kind: str = "explainer"  # video template, see app/services/kinds.py
 
     # generated media (paths relative to MEDIA_DIR)
     audio_path: str | None = None

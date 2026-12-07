@@ -21,7 +21,7 @@ SIZE = (1080, 1920)
 MIN_SHOT = 1.1  # seconds: shorter beats are merged into the previous one
 
 
-def build_story(designs: list[dict], words: list[list[dict]], durations: list[float], accent: str) -> dict:
+def build_story(designs: list[dict], words: list[list[dict]], durations: list[float], theme: dict | str) -> dict:
     """Timeline with absolute times: one caption block per scene, one shot per beat.
 
     A beat starts at its spoken word (from the voice timings); beats closer than MIN_SHOT
@@ -44,8 +44,10 @@ def build_story(designs: list[dict], words: list[list[dict]], durations: list[fl
             shots.append({"start": round(at, 3), "end": round(end, 3), "section": design["section"],
                           "scene": len(captions) - 1, "beat": j, "design": visual})
         t += d
+    theme = {"accent": theme} if isinstance(theme, str) else theme
     return {
-        "accent": accent,
+        "accent": theme["accent"],
+        "theme": theme,
         "duration": round(t, 3),
         "fonts": {
             "bold": (s.fonts_dir / "ReadexPro-Bold.ttf").resolve().as_uri(),

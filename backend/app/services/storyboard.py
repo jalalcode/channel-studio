@@ -150,8 +150,9 @@ def _phrases(narration: str, size: int = 4) -> list[tuple[int, str]]:
     return out
 
 
-def automatic(scenes: list[Scene]) -> list[dict]:
-    """Design without Claude: the spoken phrases as big titles, numbers as stats, keyword icons."""
+def automatic(scenes: list[Scene], icons_on: bool = True, stats_on: bool = True) -> list[dict]:
+    """Design without Claude: the spoken phrases as big titles, numbers as stats, keyword icons
+    (the template can turn icons or stats off)."""
     out: list[dict] = []
     prev = ""
     for sc in scenes:
@@ -159,8 +160,8 @@ def automatic(scenes: list[Scene]) -> list[dict]:
         phrases = _phrases(sc.narration) or [(0, sc.onscreen)]
         for w, phrase in phrases:
             clean = _PUNCT.sub("", phrase).strip() or phrase
-            m = _NUMBER.search(clean)
-            icon = next((v for kw, v in _KEYWORDS.items() if kw in clean), None)
+            m = _NUMBER.search(clean) if stats_on else None
+            icon = next((v for kw, v in _KEYWORDS.items() if kw in clean), None) if icons_on else None
             if m and prev != "stat":
                 raw = {"type": "stat", "value": m.group(0).replace(" ", ""), "text": clean}
             elif icon and prev != "icon":
@@ -174,17 +175,18 @@ def automatic(scenes: list[Scene]) -> list[dict]:
     return out
 
 
-async def design(scenes: list[Scene], rules: str, use_ai: bool) -> tuple[list[dict], str]:
+async def design(scenes: list[Scene], rules: str, use_ai: bool, kind: dict | None = None) -> tuple[list[dict], str]:
     """Returns (one {section, beats} per scene, "claude" | "auto")."""
     if use_ai:
         from app.core.responses import AppError
         from app.services import ai
 
         try:
-            raw = await ai.storyboard(rules, [s.narration for s in scenes], sorted(icons()), SCHEMA)
+            raw = await ai.storyboard(rules, [s.narration for s in scenes], sorted(icons()), SCHEMA, kind)
             if len(raw) >= len(scenes):
                 return [sanitize_scene(r, s) for r, s in zip(raw, scenes)], "claude"
             log.warning("storyboard: %d designs for %d scenes, using automatic", len(raw), len(scenes))
         except AppError as exc:  # the video still renders with the automatic design
             log.warning("storyboard from Claude failed: %s", exc)
-    return automatic(scenes), "auto"
+    auto = (kind or {}).get("auto", {})
+    return automatic(scenes, auto.get("icons", True), auto.get("stats", True)), "auto"
