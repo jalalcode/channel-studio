@@ -4,9 +4,9 @@
 
 **القرار:** دورة كاملة (8 وحدات × 43 درساً)، لأن الموضوع سلسلة مترابطة: المصطلحات ← تحديد الملامح ← الأساس ← النحت ← العينان ← الشفتان ← الإطلالات ← اللباس.
 
-**المكتوب حتى الآن:** الوحدة 1 كاملة (5 دروس + اختبارات + 4 رسوم توضيحية في `images/`).
+**المكتوب حتى الآن:** الوحدتان 1 و2 كاملتان (11 درساً + اختبارات + 9 رسوم توضيحية في `images/`).
 
-إعادة البناء: `python courses/tools/build_course.py courses/makeup --lang ar` · إعادة الرسوم: `python courses/tools/make_face_diagrams.py courses/makeup/images`
+إعادة البناء: `python courses/tools/build_course.py courses/makeup --lang ar` · إعادة الرسوم: `python courses/tools/make_face_diagrams.py courses/makeup/images` و`cd courses/tools && python make_shape_diagrams.py ../makeup/images`
 
 | الدرس | العنوان | المستوى | دقائق الفيديو |
 |---|---|---|---|

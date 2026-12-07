@@ -44,3 +44,40 @@ Blush,البلاشر (أحمر الخدود),Blush,
 Concealer,الكونسيلر (المخفي),Anticernes,
 Foundation,كريم الأساس,Fond de teint,
 Undertone,الدرجة التحتية للبشرة,Sous-ton,دافئة أو باردة أو محايدة
+Face shape,شكل الوجه,Forme du visage,تصنيف تقريبي من مقارنة ثلاثة عروض وطول
+Oval,بيضاوي,Ovale,
+Round,دائري,Rond,
+Square,مربع,Carré,
+Heart,قلب,Cœur,
+Oblong,مستطيل (طويل),Rectangulaire,
+Diamond,ماسي,Diamant,
+Forehead width,عرض الجبهة,Largeur du front,
+Cheekbone width,عرض الوجنتين,Largeur des pommettes,
+Jaw width,عرض الفك,Largeur de la mâchoire,
+Face length,طول الوجه,Longueur du visage,من منبت الشعر إلى أسفل الذقن
+Skin tone,لون البشرة,Carnation,اللون الظاهر
+Warm,دافئة,Chaud,
+Cool,باردة,Froid,
+Neutral,محايدة,Neutre,
+Olive,زيتونية,Olive,ميل أخضر خفيف
+Off-white,عاجي (أبيض مائل),Blanc cassé,
+Skin type,نوع البشرة,Type de peau,
+Normal skin,بشرة عادية,Peau normale,
+Dry skin,بشرة جافة,Peau sèche,
+Oily skin,بشرة دهنية,Peau grasse,
+Combination skin,بشرة مختلطة,Peau mixte,
+Sensitive skin,بشرة حساسة,Peau sensible,قد تجتمع مع أي نوع
+T-zone,منطقة T,Zone T,الجبهة والأنف والذقن
+Matte,مطفي,Mat,غير لامع
+Almond eyes,عينان لوزيتان,Yeux en amande,
+Round eyes,عينان مستديرتان,Yeux ronds,
+Hooded eyes,جفن مغطّى,Paupière tombante,
+Monolid,أحادية الجفن,Paupière sans pli,
+Upturned eyes,عينان مرفوعتا الطرف,Yeux en amande relevés,
+Downturned eyes,عينان منحدرتا الطرف,Yeux tombants,
+Balanced lips,شفتان متوازنتان,Lèvres équilibrées,
+Full lips,شفتان ممتلئتان,Lèvres pulpeuses,
+Thin lips,شفتان رفيعتان,Lèvres fines,
+Defined Cupid's bow,قوس كيوبيد واضح,Arc de Cupidon marqué,
+Soft Cupid's bow,قوس كيوبيد ناعم,Arc de Cupidon doux,
+Feature card,بطاقة الملامح,Fiche de traits,
