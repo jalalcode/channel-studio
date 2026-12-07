@@ -1,0 +1,23 @@
+{
+  "title": "ريم والقمر الصغير",
+  "subtitle": "قصة عن الشجاعة",
+  "author": "اسم المؤلف",
+  "language": "ar",
+  "niche": "children-story",
+  "age": "6-8",
+  "theme": "kids",
+  "series": {"name": "حكايات ريم", "number": 1},
+  "publisher": "",
+  "isbn": "",
+  "date": "2026-12-07",
+  "description": "ريم طفلة تخاف الظلام، حتى تلتقي قمرًا صغيرًا ضائعًا يحتاج إلى مساعدتها.",
+  "subjects": ["قصص أطفال", "الشجاعة", "الخوف من الظلام"],
+  "dedication": "إلى كل طفل يخاف الظلام.",
+  "cover": "cover.jpg",
+  "toc_depth": 1,
+  "embed_fonts": [],
+  "sections": [
+    {"file": "chapters/01-story.md"},
+    {"file": "chapters/02-questions.md", "type": "afterword"}
+  ]
+}

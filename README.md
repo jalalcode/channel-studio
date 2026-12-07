@@ -19,3 +19,9 @@ cd frontend && npm install && npm run dev
 افتح http://localhost:5173. للتشغيل بأمر واحد: `npm run build` في `frontend/` ثم شغّل الـ backend وافتح http://localhost:8000.
 
 التفاصيل: [دليل المطور](output/developer_guide.md) · [دليل المستخدم](output/user_manual.md)
+
+## مهارات الوكلاء
+
+- [صانع الكتب EPUB](skills/epub-book-creator/README.md): مهارة لـ Claude وChatGPT وGemini وQwen وغيرها،
+  تكتب كتابًا كاملًا من عنوان واحد (المخطط أولًا ثم مرحلة بمرحلة) وتصمم غلافه حسب تصنيفه وتبني ملف EPUB 3.
+  للحزم: `cd skills && python package_skill.py`.

@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="750" viewBox="0 0 1200 750" font-family="'Noto Sans', 'Segoe UI', Tahoma, Arial, sans-serif" lang="ar" role="img">
+<rect width="1200" height="750" fill="#FFFFFF"/>
+<text x="600.0" y="52.0" font-size="34" fill="#1F2430" text-anchor="middle" direction="rtl" unicode-bidi="embed" font-weight="bold">توزيع مصاريف الأسبوع</text>
+<path d="M816.0,120.0 A300.0,300.0 0 0,1 960.5,682.9 L895.5,564.6 A165.0,165.0 0 0,0 816.0,255.0 Z" fill="#2B59C3" stroke="#FFFFFF" stroke-width="3"/>
+<path d="M960.5,682.9 A300.0,300.0 0 0,1 521.3,476.2 L653.9,450.9 A165.0,165.0 0 0,0 895.5,564.6 Z" fill="#E8833A" stroke="#FFFFFF" stroke-width="3"/>
+<path d="M521.3,476.2 A300.0,300.0 0 0,1 639.7,177.3 L719.0,286.5 A165.0,165.0 0 0,0 653.9,450.9 Z" fill="#3F9A6B" stroke="#FFFFFF" stroke-width="3"/>
+<path d="M639.7,177.3 A300.0,300.0 0 0,1 816.0,120.0 L816.0,255.0 A165.0,165.0 0 0,0 719.0,286.5 Z" fill="#D6455D" stroke="#FFFFFF" stroke-width="3"/>
+<text x="816.0" y="434.0" font-size="40" fill="#1F2430" text-anchor="middle" direction="rtl" unicode-bidi="embed" font-weight="bold">1000 درهم</text>
+<rect x="426.0" y="306.0" width="30.0" height="30.0" rx="6" fill="#2B59C3"/>
+<text x="411.0" y="330.0" font-size="28" fill="#1F2430" text-anchor="start" direction="rtl" unicode-bidi="embed">طعام — 42%</text>
+<rect x="426.0" y="366.0" width="30.0" height="30.0" rx="6" fill="#E8833A"/>
+<text x="411.0" y="390.0" font-size="28" fill="#1F2430" text-anchor="start" direction="rtl" unicode-bidi="embed">سكن — 30%</text>
+<rect x="426.0" y="426.0" width="30.0" height="30.0" rx="6" fill="#3F9A6B"/>
+<text x="411.0" y="450.0" font-size="28" fill="#1F2430" text-anchor="start" direction="rtl" unicode-bidi="embed">نقل — 18%</text>
+<rect x="426.0" y="486.0" width="30.0" height="30.0" rx="6" fill="#D6455D"/>
+<text x="411.0" y="510.0" font-size="28" fill="#1F2430" text-anchor="start" direction="rtl" unicode-bidi="embed">ترفيه — 10%</text>
+</svg>
