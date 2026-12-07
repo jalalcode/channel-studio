@@ -86,6 +86,12 @@
   `CARTOON_STYLE` وبرومتات بلا «realistic»، و«اللهجة:» تختار أصوات edge من `DIALECTS` (والراوي أيضًا)، و`PITCH` يرفع نبرة
   الحيوانات الصغيرة ويفرّق بين شخصيتين على نفس الصوت (`edge_pitch` → `edge_tts.Communicate(pitch=)`). القالب يضع
   `body.cartoon` (ترجمة أعلى الشاشة، بلا علامة مائية)، والموسيقى `mood="cartoon"`. `ai.drama_script(genre=, dialect=)`.
+- **أسلوب الإعلان** (`Video.genre == "ad"`، و«النوع: إعلان»): المنتج «شخصية» بوصف ثابت، فيمر بنفس مسار المراجع
+  (`portrait_prompt` يطلب صورة منتج مرجعية، و`shot_prompt` يطلب الحفاظ على ألوانه ونقوشه). مفاتيح جديدة في `parse`:
+  «الراوي:» (نوع صوت الراوي في `cast_voices`)، و«العلامة:/السعر:/الطلب:» → `Drama.brand/price/cta`، وحقل اللقطة
+  «نص:» → `Shot.text`. `build_drama_story(end_card=)` يحملها، و`motion.js` (`poseAd`) يرسم `#adtitle` (حدود داكنة
+  و`::after` بتدرج ذهبي من `data-text`) و`#endcard` على آخر لقطة (`body.ending` يخفي الترجمة). الموسيقى `mood="ad"`
+  مع «ووش» عند بدايات اللقطات. `ai.drama_script(genre="ad")` يستعمل `AD_BRIEF`، و`texts.ad_template` مثال القفطان.
 - **قاعدة البيانات**: أعمدة `mode` و`animate` و`genre` جديدة؛ `db._add_missing_columns` يضيفها لقاعدة موجودة (لأن `create_all` لا يعدّل الجداول).
   تغيير `animate` يلغي الفيديو فقط (الصوت يبقى).
 

@@ -203,16 +203,19 @@ async def _render_drama(video_id: str, v: Video, st: dict, d, clips: list[Path],
     backgrounds, media_notes = await drama_media.make(d, folder, durations, v.animate, on_media)
     notes.extend(media_notes)
     words = [tts.load_words(c, sh.line, dur - 0.4) for c, sh, dur in zip(clips, d.shots, durations)]
+    ad = d.genre == drama.AD
     story = motion.build_drama_story(d.shots, words, durations, get_settings().accent_color, backgrounds,
-                                     st["channel"].get("name", ""), d.genre)
+                                     "" if ad else st["channel"].get("name", ""), d.genre,
+                                     {"brand": d.brand, "price": d.price, "cta": d.cta} if ad else None)
     story_path = base / "story.json"
     story_path.write_text(json.dumps(story, ensure_ascii=False), encoding="utf-8")
     narration = base / "narration_timeline.wav"
     soundtrack_path = base / "soundtrack.wav"
     await asyncio.to_thread(motion.mix_audio, clips, durations, narration)
     _update(video_id, job_message="يضيف الموسيقى…", job_progress=0.67)
-    mood = "cartoon" if d.genre == drama.CARTOON else "drama"
-    await asyncio.to_thread(soundtrack.mix, narration, story["duration"], [], v.id, soundtrack_path, mood)
+    mood = {drama.CARTOON: "cartoon", drama.AD: "ad"}.get(d.genre, "drama")
+    starts = [c["start"] for c in story["captions"][1:]] if ad else []  # an ad cuts on a whoosh
+    await asyncio.to_thread(soundtrack.mix, narration, story["duration"], starts, v.id, soundtrack_path, mood)
     total = round(story["duration"] * motion.FPS)
 
     def on_progress(p: float) -> None:

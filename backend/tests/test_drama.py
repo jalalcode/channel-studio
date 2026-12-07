@@ -293,3 +293,39 @@ def test_cartoon_video_uses_the_cartoon_template(client):
     assert "النوع: كرتون" in v["script"] and v["drama"]["problems"] == []
     m = data(client.post("/api/videos", json={"title": "عادي", "genre": "cartoon"}))["data"]
     assert m["mode"] == "motion" and m["genre"] == "history"  # genre only applies to dramas
+
+
+def test_ad_script_parses_brand_price_headlines_and_voice():
+    from app.services import texts
+
+    d = drama.parse(texts.ad_template({"channel": {"dialect": "مغربية"}}, "قفطان ملكي"))
+    assert d.genre == drama.AD and d.style == drama.AD_STYLE
+    assert (d.brand, d.price) == ("دار القفطان", "1490 درهم") and "واتساب" in d.cta
+    assert d.shots[0].text == "قفطان ملكي" and d.shots[1].text == "صنعة يدوية" and d.shots[-1].text == ""
+    assert all(s.cast == ["القفطان"] for s in d.shots) and drama.problems(d) == []
+    # one female voice-over in the dialect for every shot
+    voices = drama.cast_voices(d, {"elevenlabs": "x", "edge": "y"})
+    assert {v["edge"] for v in voices} == {"ar-MA-MounaNeural"}
+    # product prompts: a product reference, and keep the product exactly as in it
+    assert "Product reference image" in drama.portrait_prompt(d, d.characters["القفطان"])
+    p = drama.shot_prompt(d, d.shots[1])
+    assert "Keep the product's colours" in p and "emerald green velvet" in p and "no text" in p
+
+
+def test_ad_story_carries_headlines_and_end_card():
+    from app.motion.render import build_drama_story
+    from app.services import texts
+
+    d = drama.parse(texts.ad_template({"channel": {}}, "قفطان"))
+    n = len(d.shots)
+    story = build_drama_story(d.shots, [[]] * n, [2.0] * n, "#E8744F", [None] * n, "", d.genre,
+                              {"brand": d.brand, "price": d.price, "cta": ""})
+    assert story["genre"] == "ad" and story["captions"][1]["text"] == "صنعة يدوية"
+    assert story["end_card"] == {"brand": "دار القفطان", "price": "1490 درهم"}  # empty fields dropped
+
+
+def test_ad_video_uses_the_ad_template(client):
+    v = data(client.post("/api/videos", json={"title": "قفطان ملكي", "mode": "drama", "genre": "ad"}))["data"]
+    assert v["genre"] == "ad"
+    v = data(client.post(f"/api/videos/{v['id']}/template"))["data"]
+    assert "النوع: إعلان" in v["script"] and v["drama"]["problems"] == [] and v["drama"]["characters"] == ["القفطان"]

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Sparkles, Clapperboard, Crown, ChartBarBig, Cat, Landmark } from 'lucide-react'
+import { Sparkles, Clapperboard, Crown, ChartBarBig, Cat, Landmark, ShoppingBag } from 'lucide-react'
 import { STATIONS, STAGE_NAMES, STAGE_COLOR } from '../lib/stages'
 import { useAiIdeas, useCreateVideo, useMeta } from '../hooks/useApi'
 import { useUi } from '../store/ui'
@@ -30,7 +30,7 @@ export default function VideoList({ videos }) {
       <div className="mb-2 flex gap-1.5" role="radiogroup" aria-label="نوع الفيديو">
         {[
           ['motion', 'موشن غرافيك', Clapperboard],
-          ['drama', 'دراما وكرتون', Crown],
+          ['drama', 'دراما وكرتون وإعلان', Crown],
           ['race', 'سباق بيانات', ChartBarBig],
         ].map(([k, label, Icon]) => (
           <button
@@ -50,6 +50,7 @@ export default function VideoList({ videos }) {
           {[
             ['history', 'تاريخي واقعي', Landmark],
             ['cartoon', 'كرتون حيوانات', Cat],
+            ['ad', 'إعلان منتج 3D', ShoppingBag],
           ].map(([g, label, Icon]) => (
             <button
               key={g}
@@ -76,7 +77,7 @@ export default function VideoList({ videos }) {
         <input
           value={title}
           onChange={(e) => setTitle(e.target.value)}
-          placeholder={{ drama: genre === 'cartoon' ? 'فكرة الكرتون… مثلًا: قطة صغيرة تلعب تحت الشتا' : 'قصة تاريخية… مثلًا: يوم فتح الأندلس', race: 'موضوع البيانات… مثلًا: أكبر اقتصادات العالم' }[mode] || 'فكرة فيديو جديدة…'}
+          placeholder={{ drama: genre === 'ad' ? 'المنتج… مثلًا: قفطان ملكي أخضر' : genre === 'cartoon' ? 'فكرة الكرتون… مثلًا: قطة صغيرة تلعب تحت الشتا' : 'قصة تاريخية… مثلًا: يوم فتح الأندلس', race: 'موضوع البيانات… مثلًا: أكبر اقتصادات العالم' }[mode] || 'فكرة فيديو جديدة…'}
           aria-label="فكرة فيديو جديدة"
           autoComplete="off"
           className="flex-[1_1_180px]"
@@ -113,8 +114,9 @@ export default function VideoList({ videos }) {
               }`}
             >
               <span className="flex items-center gap-2 font-semibold">
-                {v.mode === 'drama' && v.genre !== 'cartoon' && <Crown className="size-4 flex-none text-amber" aria-label="دراما" />}
+                {v.mode === 'drama' && v.genre === 'history' && <Crown className="size-4 flex-none text-amber" aria-label="دراما" />}
                 {v.mode === 'drama' && v.genre === 'cartoon' && <Cat className="size-4 flex-none text-amber" aria-label="كرتون" />}
+                {v.mode === 'drama' && v.genre === 'ad' && <ShoppingBag className="size-4 flex-none text-amber" aria-label="إعلان" />}
                 {v.mode === 'race' && <ChartBarBig className="size-4 flex-none text-teal" aria-label="سباق بيانات" />}
                 {v.title}
               </span>

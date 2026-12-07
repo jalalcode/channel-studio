@@ -68,7 +68,7 @@ def _not_busy(v: Video) -> None:
 def create(s: Session, title: str, kind: str | None = None, fmt: str | None = None,
            mode: str = "motion", genre: str = "history") -> Video:
     mode = mode if mode in ("motion", "drama", "race") else "motion"
-    genre = genre if mode == "drama" and genre in ("history", "cartoon") else "history"
+    genre = genre if mode == "drama" and genre in drama.GENRES else "history"
     # drama and race layouts are made for a vertical frame
     fmt = formats.valid(fmt) if mode == "motion" else "vertical"
     return _save(s, Video(title=title.strip(), kind=kinds.valid(kind), format=fmt, mode=mode, genre=genre))
@@ -130,7 +130,7 @@ def use_template(s: Session, v: Video) -> Video:
     if not v.script.strip():
         st = studio.get_studio(s)
         if v.mode == "drama":
-            make = texts.cartoon_template if v.genre == "cartoon" else texts.drama_template
+            make = {"cartoon": texts.cartoon_template, "ad": texts.ad_template}.get(v.genre, texts.drama_template)
             v.script = make(st, v.title)
         elif v.mode == "race":
             v.script = texts.race_template(st, v.title)

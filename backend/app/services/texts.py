@@ -134,3 +134,25 @@ def cartoon_template(studio: dict[str, Any], title: str) -> str:
         "لقطة 4 [من تحت] القطة: كوكو كوكو ميمي | صورة: the yellow boots stomping in the water | حركة: boots stomp to the rhythm\n"
         "لقطة 5 [متوسطة] القطة: تابعوني باش تشوفو الجديد 💛 | صورة: the kitten dancing happily in the rain | حركة: she dances and spins"
     )
+
+
+def ad_template(studio: dict[str, Any], title: str) -> str:
+    """A 3D product ad to start from: a Moroccan kaftan, a female voice-over in the channel's dialect, an end card.
+    The brand, price and order line are placeholders: replace them with the real ones."""
+    dialect = studio.get("channel", {}).get("dialect") or "مغربية"
+    return (
+        "النوع: إعلان\n"
+        f"اللهجة: {dialect}\n"
+        "الراوي: امرأة\n"
+        "العلامة: دار القفطان\n"
+        "السعر: 1490 درهم\n"
+        "الطلب: اطلبيه دابا في الواتساب • التوصيل لجميع المدن\n"
+        "المكان: a luxurious Moroccan riad at golden hour, carved white arches, zellige tiles, brass lanterns, rose petals\n"
+        "الشخصية القفطان: elegant emerald green velvet Moroccan kaftan with fine gold sfifa embroidery down the front, "
+        "gold aakad buttons, wide sleeves with gold trim, and a wide gold mdamma belt, displayed on an invisible mannequin\n"
+        f"لقطة 1 [واسعة] الراوي: {title} | نص: {title} | صورة: the kaftan floating in the center of the riad courtyard, glowing rim light | حركة: slow orbit around the kaftan | مع: القفطان\n"
+        "لقطة 2 [قريبة جدا] الراوي: تطريز يدوي بالصفيفة والعقاد | نص: صنعة يدوية | صورة: extreme close-up of the gold embroidery and buttons on the velvet | حركة: slow macro slide along the embroidery | مع: القفطان\n"
+        "لقطة 3 [متوسطة] الراوي: مضمة ذهبية كتزيد الهيبة | نص: المضمة الذهبية | صورة: the gold belt catching the light, sparkles | حركة: light sweeps across the belt | مع: القفطان\n"
+        "لقطة 4 [من تحت] الراوي: قفطان كيليق بالعرس والمناسبات | نص: لكل مناسبة | صورة: the kaftan from a low angle under a lit arch, rose petals falling | حركة: slow push in, petals falling | مع: القفطان\n"
+        "لقطة 5 [واسعة] الراوي: اطلبيه دابا والتوصيل فابور | صورة: the kaftan in the courtyard with lanterns, space below for the price card | حركة: gentle pull back | مع: القفطان"
+    )

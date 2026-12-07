@@ -306,6 +306,36 @@ function poseSubtitle(t) {
   box.style.transform = `translateX(-50%) translateY(${lerp(16, 0, k)}px)`
 }
 
+// ---------- ad ----------
+// Each shot's headline pops in and settles; on the last shot the closing card rises in.
+function poseAd(t) {
+  const caps = story.captions
+  let i = caps.findIndex((s) => t < s.end)
+  if (i < 0) i = caps.length - 1
+  const sc = caps[i]
+  const title = $('#adtitle')
+  const card = story.end_card || {}
+  const ending = i === caps.length - 1 && Object.keys(card).length > 0
+  document.body.classList.toggle('ending', ending)
+  if (title.dataset.key !== String(i)) {
+    title.dataset.key = String(i)
+    title.textContent = ending ? '' : sc.text || ''
+    title.dataset.text = title.textContent
+  }
+  const k = easeOut(prog(t, sc.start + 0.05, 0.4))
+  title.style.opacity = clamp(k * 1.6) * (1 - prog(t, sc.end - 0.18, 0.18))
+  title.style.transform = `translateY(${lerp(-40, 0, k)}px) scale(${lerp(1.25, 1, k)})`
+  title.style.letterSpacing = `${lerp(14, 0, k)}px`
+  const box = $('#endcard')
+  if (!ending) { box.style.opacity = 0; return }
+  const c = easeOut(prog(t, sc.start + 0.1, 0.55))
+  box.style.opacity = clamp(c * 1.4)
+  box.style.transform = `translateY(${lerp(120, 0, c)}px) scale(${lerp(0.92, 1, c)})`
+  const price = box.querySelector('.price')
+  const p = easeOut(prog(t, sc.start + 0.45, 0.4))
+  price.style.transform = `scale(${lerp(0.4, 1, p) + Math.sin(prog(t, sc.start + 0.85, 0.5) * Math.PI) * 0.08})`
+}
+
 // ---------- footage ----------
 // Scene i shows on layer i % 2; the next scene fades in over the last XFADE seconds,
 // and every clip slowly zooms (in on even scenes, out on odd ones) for a moving camera.
@@ -396,7 +426,7 @@ window.setup = function (s) {
   stage.innerHTML = ''
   $('#caption').dataset.key = ''
   $('#subtitle').dataset.key = ''
-  document.body.classList.remove('drama', 'cartoon', 'has-footage')
+  document.body.classList.remove('drama', 'cartoon', 'ad', 'ending', 'has-footage')
   XFADE = 0.35
   if (s.mode === 'race') {
     return document.fonts.ready.then(() => document.fonts.load('700 40px Readex')).then(() => window.Race.setup(s)).then(() => true)
@@ -404,6 +434,11 @@ window.setup = function (s) {
   if (s.mode === 'drama') {
     document.body.classList.add('drama', 'has-footage')
     if (s.genre === 'cartoon') document.body.classList.add('cartoon')
+    if (s.genre === 'ad') {
+      document.body.classList.add('ad')
+      const card = s.end_card || {}
+      ;['brand', 'price', 'cta'].forEach((k) => ($('#endcard .' + k).textContent = card[k] || ''))
+    }
     XFADE = 0.2
     $('#watermark').textContent = s.watermark || ''
     return document.fonts.ready.then(() => document.fonts.load('700 40px Readex')).then(() => true)
@@ -435,6 +470,7 @@ window.renderAt = function (t) {
   }
   if (story.mode === 'drama') {
     poseSubtitle(t)
+    if (story.genre === 'ad') poseAd(t)
     const pending = poseFootage(t)
     return pending.length ? Promise.all(pending).then(() => true) : true
   }

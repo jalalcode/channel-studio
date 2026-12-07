@@ -63,14 +63,18 @@ def build_story(designs: list[dict], words: list[list[dict]], durations: list[fl
 
 
 def build_drama_story(shots: list, words: list[list[dict]], durations: list[float], accent: str,
-                      backgrounds: list[dict | None], watermark: str = "", genre: str = "history") -> dict:
-    """Timeline for a drama: one picture/clip per shot with its subtitle (Arabic, English above)."""
+                      backgrounds: list[dict | None], watermark: str = "", genre: str = "history",
+                      end_card: dict | None = None) -> dict:
+    """Timeline for a drama: one picture/clip per shot with its subtitle (Arabic, English above).
+    genre "ad": each shot may carry a big headline (shot.text), and `end_card` {brand, price, cta}
+    closes the last shot."""
     s = get_settings()
     captions, t = [], 0.0
     for sh, ws, d, bg in zip(shots, words, durations, backgrounds):
         abs_words = [{"w": w["w"], "s": round(t + w["s"], 3), "e": round(t + w["e"], 3)} for w in ws]
         captions.append({"start": round(t, 3), "end": round(t + d, 3), "words": abs_words, "bg": bg,
-                         "line": sh.line, "line_en": sh.line_en, "speaker": sh.speaker, "camera": sh.camera})
+                         "line": sh.line, "line_en": sh.line_en, "speaker": sh.speaker, "camera": sh.camera,
+                         "text": getattr(sh, "text", "")})
         t += d
     return {
         "mode": "drama",
@@ -80,6 +84,7 @@ def build_drama_story(shots: list, words: list[list[dict]], durations: list[floa
         "layout": formats.layout("vertical"),  # drama pictures are made 9:16
         "duration": round(t, 3),
         "watermark": watermark,
+        "end_card": {k: v for k, v in (end_card or {}).items() if v},
         "fonts": {
             "bold": (s.fonts_dir / "ReadexPro-Bold.ttf").resolve().as_uri(),
             "medium": (s.fonts_dir / "ReadexPro-Medium.ttf").resolve().as_uri(),

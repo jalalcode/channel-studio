@@ -6,7 +6,7 @@ class VideoCreate(BaseModel):
     kind: str | None = None
     format: str | None = None
     mode: str = Field(default="motion", pattern=r"^(motion|drama|race)$")
-    genre: str = Field(default="history", pattern=r"^(history|cartoon)$")
+    genre: str = Field(default="history", pattern=r"^(history|cartoon|ad)$")
 
 
 class VideoUpdate(BaseModel):

@@ -23,8 +23,8 @@ NARRATOR = "الراوي"
 _AR_DIGITS = str.maketrans("٠١٢٣٤٥٦٧٨٩", "0123456789")
 _SHOT = re.compile(r"^\s*لقطة\s*[\d٠-٩]*\s*(?:\[([^\]]*)\])?\s*(.*)$")
 _CHAR = re.compile(r"^\s*الشخصية\s+([^:：]+?)\s*[:：]\s*(.*)$")
-_KEY = re.compile(r"^\s*(الأسلوب|الاسلوب|المكان|النوع|اللهجة)\s*[:：]\s*(.*)$")
-_FIELD = re.compile(r"^\s*(EN|صورة|حركة|مع|صوت)\s*[:：]\s*(.*)$", re.IGNORECASE)
+_KEY = re.compile(r"^\s*(الأسلوب|الاسلوب|المكان|النوع|اللهجة|العلامة|السعر|الطلب|الراوي)\s*[:：]\s*(.*)$")
+_FIELD = re.compile(r"^\s*(EN|صورة|حركة|مع|صوت|نص)\s*[:：]\s*(.*)$", re.IGNORECASE)
 
 # camera words (Arabic or English) -> framing for the image prompt
 CAMERAS = {
@@ -52,6 +52,7 @@ class Shot:
     image: str  # English: what the picture shows
     motion: str  # English: how it moves (for image-to-video)
     cast: list[str] = field(default_factory=list)  # characters in the frame
+    text: str = ""  # ad: a short headline shown big on screen (نص:)
 
     @property
     def framing(self) -> str:
@@ -61,13 +62,19 @@ class Shot:
 
 CARTOON = "cartoon"
 HISTORY = "history"
+AD = "ad"
+GENRES = (HISTORY, CARTOON, AD)
 CARTOON_STYLE = ("adorable 3D animated feature film still, cute fluffy anthropomorphic animal characters with big "
                  "expressive eyes, soft warm cinematic lighting, highly detailed fur, vibrant colours, shallow depth of field")
 HISTORY_STYLE = "cinematic photorealistic film still, warm natural light, shallow depth of field"
+AD_STYLE = ("premium 3D product commercial render, luxury advertising visual, octane render, soft studio lighting with "
+            "warm golden rim light, rich fabric and material detail, glossy reflections, elegant, shallow depth of field")
 
 
 def genre_of(word: str) -> str:
     w = word.strip().lower()
+    if any(k in w for k in ("إعلان", "اعلان", "إشهار", "اشهار", "منتج", "advert", "commercial", "promo")) or w in ("ad", "ads"):
+        return AD
     return CARTOON if any(k in w for k in ("كرتون", "رسوم", "انمي", "أنمي", "cartoon", "animated", "3d")) else HISTORY
 
 
@@ -75,8 +82,12 @@ def genre_of(word: str) -> str:
 class Drama:
     style: str = ""
     place: str = ""
-    genre: str = HISTORY  # history (photorealistic, two-line subtitle) | cartoon (3D animals, top subtitle)
+    genre: str = HISTORY  # history (photorealistic, two-line subtitle) | cartoon (3D animals) | ad (3D product ad)
     dialect: str = ""  # Arabic dialect name: picks matching edge-tts voices (مغربية، مصرية…)
+    narrator: str = ""  # the narrator's voice kind (امرأة، رجل…): an ad is usually one voice-over
+    brand: str = ""  # ad end card: brand or shop name
+    price: str = ""  # ad end card: price line
+    cta: str = ""  # ad end card: how to order
     characters: dict[str, Character] = field(default_factory=dict)
     shots: list[Shot] = field(default_factory=list)
 
@@ -108,6 +119,14 @@ def parse(script: str) -> Drama:
                 d.genre = genre_of(val)
             elif k == "اللهجة":
                 d.dialect = val
+            elif k == "العلامة":
+                d.brand = val
+            elif k == "السعر":
+                d.price = val
+            elif k == "الطلب":
+                d.cta = val
+            elif k == "الراوي":
+                d.narrator = val
             else:
                 d.style = val
             continue
@@ -133,9 +152,9 @@ def parse(script: str) -> Drama:
                 cast = [speaker] if speaker != NARRATOR else []
             if text or f.get("صورة"):
                 d.shots.append(Shot(len(d.shots), camera, speaker, text, f.get("EN", ""), f.get("صورة", ""),
-                                    f.get("حركة", ""), cast))
+                                    f.get("حركة", ""), cast, f.get("نص", "")))
     if not d.style:
-        d.style = CARTOON_STYLE if d.genre == CARTOON else HISTORY_STYLE
+        d.style = {CARTOON: CARTOON_STYLE, AD: AD_STYLE}.get(d.genre, HISTORY_STYLE)
     for s in d.shots:  # only cast members that are defined characters with a look
         s.cast = [c for c in s.cast if c in d.characters and d.characters[c].look]
     return d
@@ -211,8 +230,13 @@ def cast_voices(d: Drama, narrator: dict) -> list[dict]:
     A voice is {elevenlabs: id, edge: name, edge_pitch: "+0Hz"}. With a dialect, edge voices come from it;
     two characters on the same edge voice are told apart by pitch."""
     local = dialect_voices(d.dialect)
+    nk = voice_kind(d.narrator) if d.narrator else ""
     if local:
-        narrator = {**narrator, "edge": local[0], "edge_pitch": "+0Hz"}
+        narrator = {**narrator, "edge": local[1] if nk in ("woman", "child") else local[0], "edge_pitch": "+0Hz"}
+    elif nk:
+        narrator = {**narrator, "edge": EDGE[nk][0], "edge_pitch": "+0Hz"}
+    if nk:
+        narrator["elevenlabs"] = ELEVEN[nk][0]
     taken_eleven = {narrator.get("elevenlabs")}
     taken_edge = {(narrator.get("edge"), 0)}
     per_char: dict[str, dict] = {}
@@ -243,6 +267,9 @@ def cast_voices(d: Drama, narrator: dict) -> list[dict]:
 # ---------- prompts ----------
 
 def portrait_prompt(d: Drama, ch: Character) -> str:
+    if d.genre == AD:  # the product (or a model wearing it) on its own, as the reference for every shot
+        return (f"{d.style}. Product reference image: the whole product, centered, front view, "
+                f"plain light grey studio background, even soft lighting, no text, no logo. {ch.look}")
     who = "one character" if d.genre == CARTOON else "one person"
     return (f"{d.style}. Character reference sheet: {who}, full body, standing, facing the camera, "
             f"plain light grey studio background, even lighting, no text. {ch.look}")
@@ -252,16 +279,21 @@ def shot_prompt(d: Drama, s: Shot) -> str:
     who = " ".join(f"{name}: {d.characters[name].look}." for name in s.cast)
     keep = ("Keep every character's face, hair, beard, body and clothing exactly as in the reference images. "
             if s.cast else "")
-    finish = ("3D animated film look, soft lighting, cute and expressive" if d.genre == CARTOON
-              else "realistic, dramatic lighting")
+    if d.genre == AD and s.cast:
+        keep = "Keep the product's colours, fabric, pattern, embroidery and shape exactly as in the reference images. "
+    finish = {CARTOON: "3D animated film look, soft lighting, cute and expressive",
+              AD: "high-end commercial look, the product is the hero, crisp detail, empty space at the top for a title"
+              }.get(d.genre, "realistic, dramatic lighting")
     return (f"{d.style}. {s.framing}. Setting: {d.place}. Scene: {s.image}. {who} {keep}"
             f"Vertical 9:16 cinematic composition, {finish}, no text, no captions, no watermark.")
 
 
 def motion_prompt(d: Drama, s: Shot) -> str:
-    kind = "Smooth, playful 3D animation" if d.genre == CARTOON else "Realistic motion"
+    kind = {CARTOON: "Smooth, playful 3D animation",
+            AD: "Smooth premium commercial camera move (slow orbit or push in), fabric and light move gently"
+            }.get(d.genre, "Realistic motion")
     return (f"{s.motion or 'subtle natural movement, slow cinematic camera push in'}. "
-            f"{kind}, keep faces and clothing consistent, no text.")
+            f"{kind}, keep faces, products and clothing consistent, no text.")
 
 
 def key(*parts: str) -> str:
