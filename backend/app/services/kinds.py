@@ -5,8 +5,12 @@ A kind shapes three things:
 - the shots: what the designer agent should favour, and how the automatic design behaves;
 - the look: the accent colour and the background mood of the motion video.
 
-To add a kind, add an entry to KINDS. Nothing else needs changing: the UI lists them from /api/meta.
+Built-in kinds are in KINDS. The user's own kinds are made on the channel page and stored with the
+channel settings (Setting "kinds"); `sanitize_custom` cleans what the UI sends, `all_kinds` merges both.
+The UI lists them all from /api/meta.
 """
+import re
+import secrets
 from typing import Any
 
 DEFAULT = "explainer"
@@ -122,18 +126,124 @@ KINDS: dict[str, dict[str, Any]] = {
 }
 
 
+# ---------- the user's own kinds ----------
+MAX_CUSTOM = 30
+_HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
+_ID = re.compile(r"^c_[a-z0-9]{1,12}$")
+_BASE_DARK = (20, 16, 14)
+_BASE_PAPER = (245, 240, 234)
+
+
+def _txt(v: Any, limit: int) -> str:
+    return re.sub(r"[ \t]+", " ", v if isinstance(v, str) else "").strip()[:limit]
+
+
+def _mix(hex_color: str, base: tuple[int, int, int], amount: float, darken: float = 1.0) -> str:
+    c = [int(hex_color[i:i + 2], 16) for i in (1, 3, 5)]
+    out = [round((b + (x - b) * amount) * darken) for x, b in zip(c, base)]
+    return "#" + "".join(f"{max(0, min(255, v)):02x}" for v in out)
+
+
+def theme_from_accent(accent: str) -> dict[str, str]:
+    """Background mood and paper colour tinted by the accent, like the built-in kinds."""
+    return {"accent": accent, "bg-1": _mix(accent, _BASE_DARK, 0.1), "bg-2": _mix(accent, _BASE_DARK, 0.05, 0.62),
+            "bg-3": _mix(accent, _BASE_DARK, 0.03, 0.4), "paper": _mix(accent, _BASE_PAPER, 0.06)}
+
+
+def sanitize_custom(raw: Any) -> list[dict[str, Any]]:
+    """Whatever the UI sends -> a list of valid custom kinds (bad entries are dropped)."""
+    from app.services import storyboard
+
+    out: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    for k in raw if isinstance(raw, list) else []:
+        if not isinstance(k, dict) or not _txt(k.get("name"), 24):
+            continue
+        kid = k.get("id") if isinstance(k.get("id"), str) and _ID.match(k["id"]) else ""
+        while not kid or kid in seen:
+            kid = "c_" + secrets.token_hex(4)
+        scenes = []
+        for sc in k.get("scenes") if isinstance(k.get("scenes"), list) else []:
+            if not isinstance(sc, dict):
+                continue
+            said = _txt(sc.get("said"), 140)
+            if not said:
+                continue
+            try:
+                share = max(1.0, min(100.0, float(sc.get("share") or 10)))
+            except (TypeError, ValueError):
+                share = 10.0
+            scenes.append({"screen": _txt(sc.get("screen"), 24), "said": said, "share": share})
+        if len(scenes) < 2:
+            continue
+        auto = k.get("auto") if isinstance(k.get("auto"), dict) else {}
+        accent = k.get("accent") if isinstance(k.get("accent"), str) and _HEX.match(k["accent"]) else "#E8744F"
+        icon = k.get("icon") if k.get("icon") in storyboard.icons() else "sparkles"
+        seen.add(kid)
+        out.append({
+            "id": kid, "name": _txt(k.get("name"), 24), "desc": _txt(k.get("desc"), 60), "icon": icon,
+            "scenes": scenes[:10], "writer": _txt(k.get("writer"), 800), "designer": _txt(k.get("designer"), 600),
+            "auto": {"icons": auto.get("icons") is not False, "stats": auto.get("stats") is not False},
+            "accent": accent.upper(),
+        })
+        if len(out) >= MAX_CUSTOM:
+            break
+    return out
+
+
+def _custom() -> list[dict[str, Any]]:
+    from sqlmodel import Session
+
+    from app.core.db import engine
+    from app.models import Setting
+
+    with Session(engine) as s:
+        row = s.get(Setting, "kinds")
+        return row.value if row and isinstance(row.value, list) else []
+
+
+def _as_kind(c: dict[str, Any]) -> dict[str, Any]:
+    """A stored custom kind in the same shape as the built-in ones."""
+    return {
+        "name": c["name"], "desc": c["desc"], "icon": c["icon"], "custom": True,
+        "scenes": [(sc["screen"], sc["said"], sc["share"]) for sc in c["scenes"]],
+        "writer": c["writer"] or "التزم بهيكل المشاهد: " + "، ثم ".join(
+            f"{sc['screen'] or 'مشهد'} ({sc['said']})" for sc in c["scenes"]) + ".",
+        "designer": c["designer"], "auto": c["auto"], "theme": theme_from_accent(c["accent"]),
+    }
+
+
+def all_kinds() -> dict[str, dict[str, Any]]:
+    return {**KINDS, **{c["id"]: _as_kind(c) for c in _custom()}}
+
+
 def get(kind: str | None) -> dict[str, Any]:
-    return KINDS.get(kind or DEFAULT, KINDS[DEFAULT])
+    if kind in KINDS:
+        return KINDS[kind]
+    return all_kinds().get(kind or DEFAULT, KINDS[DEFAULT])
 
 
 def valid(kind: str | None) -> str:
-    return kind if kind in KINDS else DEFAULT
+    """A known kind id; a deleted custom kind falls back to the default."""
+    return kind if kind in KINDS or (kind and kind in all_kinds()) else DEFAULT
 
 
 def public() -> list[dict[str, Any]]:
-    """What the UI needs to show the choice."""
-    return [{"id": k, "name": v["name"], "desc": v["desc"], "icon": v["icon"], "accent": v["theme"]["accent"]}
-            for k, v in KINDS.items()]
+    """What the UI needs to show the choice (built-in first, then the user's own)."""
+    from app.services import storyboard
+
+    icons = storyboard.icons()
+    return [{"id": k, "name": v["name"], "desc": v["desc"], "icon": v["icon"], "icon_svg": icons.get(v["icon"], ""),
+             "accent": v["theme"]["accent"], "custom": bool(v.get("custom"))}
+            for k, v in all_kinds().items()]
+
+
+def builtin_as_custom(kind: str) -> dict[str, Any]:
+    """A built-in kind in the editable shape, to start a custom one from."""
+    k = KINDS[kind]
+    return {"name": k["name"], "desc": k["desc"], "icon": k["icon"], "writer": k["writer"], "designer": k["designer"],
+            "auto": dict(k["auto"]), "accent": k["theme"]["accent"],
+            "scenes": [{"screen": a, "said": b, "share": round(c * 100)} for a, b, c in k["scenes"]]}
 
 
 def theme(kind: str | None, accent_override: str = "") -> dict[str, str]:
@@ -153,7 +263,8 @@ def starter_script(kind: str | None, title: str, seconds: int, cta: str) -> str:
         start = round(t)
         t += seconds * share / total
         end = seconds if i == len(scenes) - 1 else max(round(t), start + 1)
-        text = said.format(title=title, cta=cta, n=str(n_points or 3).translate(_AR_DIGITS))
+        n = str(n_points or 3).translate(_AR_DIGITS)
+        text = said.replace("{title}", title).replace("{cta}", cta).replace("{n}", n)
         screen = section or " ".join(title.split()[:2])
         line = f"مشهد {i + 1} ({start}-{end}ث): {text}"
         lines.append(line if said == "{cta}" else f"{line} | على الشاشة: {screen}")

@@ -16,6 +16,8 @@ const NAMES = [
   'user', 'lock', 'shield-check', 'settings', 'circle-check', 'circle-x', 'lightbulb', 'target', 'book-open',
   'graduation-cap', 'coffee', 'map-pin', 'download', 'upload', 'cloud', 'database', 'layers', 'puzzle',
   'trophy', 'flame', 'eye', 'hand', 'house', 'car', 'plane', 'leaf', 'sun', 'moon', 'dumbbell', 'utensils',
+  'list-checks', 'scale', 'newspaper', 'quote', 'chef-hat', 'shirt', 'stethoscope', 'baby', 'paw-print', 'gamepad-2',
+  'briefcase', 'mountain', 'store', 'package', 'wrench', 'megaphone', 'mic-vocal', 'tv', 'languages', 'calculator',
 ]
 const esc = (v) => String(v).replace(/&/g, '&amp;').replace(/"/g, '&quot;')
 const out = {}

@@ -46,6 +46,11 @@
    وتوجيهًا للكاتب (`ai.script`) والمسوّق (`ai.ideas`) والمصمم (`ai.storyboard`)، وخيارات التصميم التلقائي (`auto`)،
    وألوان القالب (`theme`: `accent`, `bg-1..3`, `paper` تصير متغيرات CSS في `setup`). النوع جزء من بصمة التصميم والفيديو.
    الأعمدة الجديدة تُضاف لقواعد البيانات القديمة في `db._add_missing_columns`.
+   **القوالب الخاصة**: يصنعها المستخدم من صفحة القناة (`KindsEditor.jsx`) وتُحفظ في الإعداد `kinds` (جدول `Setting`)
+   عبر `PATCH /api/studio`، بعد `kinds.sanitize_custom` (اسم، ٢–١٠ مشاهد بحصص ١–١٠٠، لون hex، أيقونة من `icons.json`،
+   معرّف `c_…`). `all_kinds()` يدمجها مع المدمجة، و`theme_from_accent` يشتق الخلفية والورق من اللون.
+   `GET /api/studio/kinds` يعطي القوالب الخاصة والمدمجة بالشكل القابل للتعديل (للنسخ)، و`GET /api/studio/icons` الأيقونات.
+   القالب المحذوف يرجع فيديوهاته إلى `explainer` (`kinds.valid`).
 7. **الصيغ** (`app/services/formats.py`، عمود `video.format`): لكل صيغة مقاس الإطار، والمنصات المناسبة، وتخطيط القالب
    المتحرك (`motion`: لوحة تخطيط تُصغَّر بـ `scale` داخل الإطار، ومواضع الشارة واللقطات والترجمة بالبكسل)،
    وتخطيط الفيديو الكلاسيكي (`classic`: نسب من الارتفاع). `formats.layout` يصل إلى القالب داخل `story.layout`
@@ -138,7 +143,7 @@ npm run build                          # dist/ ، يقدّمه الـ backend ت
 | CORS للإنتاج | `backend/.env` → `CORS_ORIGINS` | نشر الواجهة على نطاق آخر | `["https://studio.example.com"]` |
 | عنوان الـ API للواجهة | `frontend/.env` → `VITE_API_URL` | الواجهة على نطاق آخر | `https://api.example.com` |
 | صيغة جديدة | `backend/app/services/formats.py`: مدخل في `FORMATS` (المقاس زوجي، المنصات، `motion`، `classic`). `test_formats.py` يتحقق أن التخطيط داخل الإطار | مقاس لمنصة أخرى | `"story": {"size": (1080, 1920), ...}` |
-| نوع فيديو جديد (قالب) | `backend/app/services/kinds.py`: مدخل في `KINDS` (الاسم، المشاهد، توجيه الكاتب والمصمم، `auto`، `theme`). الواجهة تقرؤه من `/api/meta`، وأيقونته في `frontend/src/components/KindPicker.jsx` (`ICONS`) | نوع محتوى جديد للقناة | `"recipe": {"name": "وصفة", "scenes": [...], ...}` |
+| نوع فيديو جديد (قالب) | `backend/app/services/kinds.py`: مدخل في `KINDS` (الاسم، المشاهد، توجيه الكاتب والمصمم، `auto`، `theme`). الواجهة تقرؤه من `/api/meta`، وأيقونته اسم من `app/motion/icons.json` (تُبنى بـ `scripts/build_icons.mjs`). للمستخدم: «قالب جديد» في صفحة القناة بلا كود | نوع محتوى جديد للقناة | `"recipe": {"name": "وصفة", "scenes": [...], ...}` |
 | شكل الفيديو المتحرك | `backend/app/motion/motion.css` (ألوان، أحجام) و`motion.js` (`BUILD`/`POSE` لكل نوع، `ENTER`, `EXIT`, `SPEED`) | تخصيص هوية القناة | `ACCENT_COLOR=#4F8CE8` في `.env` |
 | نوع لقطة جديد | `motion.js` (`BUILD.x` و`POSE.x`) + `storyboard.py` (`TYPES`, `sanitize`) + وصفه في `ai.storyboard` | — | — |
 | أيقونات أخرى | `backend/scripts/build_icons.mjs` (`NAMES`) ثم `node backend/scripts/build_icons.mjs` | — | — |

@@ -1,11 +1,26 @@
-import { Lightbulb, ListChecks, BookOpen, Scale, Newspaper, Quote, Clapperboard } from 'lucide-react'
+import { Clapperboard } from 'lucide-react'
 import { useMeta } from '../hooks/useApi'
 
-const ICONS = { lightbulb: Lightbulb, 'list-checks': ListChecks, 'book-open': BookOpen, scale: Scale, newspaper: Newspaper, quote: Quote }
+/** A Lucide icon from its SVG children (the server sends them, so custom templates can use any icon). */
+export function SvgIcon({ svg, className = 'size-4' }) {
+  if (!svg) return <Clapperboard className={className} aria-hidden="true" />
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      dangerouslySetInnerHTML={{ __html: svg }}
+    />
+  )
+}
 
-export function KindIcon({ name, className = 'size-4' }) {
-  const Icon = ICONS[name] || Clapperboard
-  return <Icon className={className} aria-hidden="true" />
+export function KindIcon({ kind, className }) {
+  return <SvgIcon svg={kind?.icon_svg} className={className} />
 }
 
 export function useKinds() {
@@ -45,7 +60,7 @@ export default function KindPicker({ value, onChange, disabled, label = 'نوع 
               }
             >
               <span style={{ color: k.accent }}>
-                <KindIcon name={k.icon} />
+                <KindIcon kind={k} />
               </span>
               {k.name}
             </button>

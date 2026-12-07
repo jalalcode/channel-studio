@@ -18,6 +18,7 @@ export function usePatchStudio() {
     onSuccess: (data) => {
       qc.setQueryData(['studio'], data)
       qc.invalidateQueries({ queryKey: ['texts'] })
+      qc.invalidateQueries({ queryKey: ['kinds-edit'] })
     },
   })
 }

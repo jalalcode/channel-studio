@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { usePatchStudio, useStudio, useTexts } from '../hooks/useApi'
 import CodeBlock from '../components/CodeBlock'
+import KindsEditor from '../components/KindsEditor'
 
 const FIELDS = [
   ['name', 'اسم القناة'],
@@ -54,6 +55,7 @@ function ChannelForm({ initial }) {
         </div>
         <CodeBlock title="CLAUDE.md" text={texts?.md} file="CLAUDE.md" />
       </div>
+      <KindsEditor cta={form.cta || ''} />
     </section>
   )
 }

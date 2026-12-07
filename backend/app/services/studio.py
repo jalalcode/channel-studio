@@ -25,6 +25,7 @@ DEFAULTS: dict[str, Any] = {
     ],
     "cost": {"c": 0, "v": 1, "n": 16},
     "conn": {"Metricool": True, "vidIQ": True, "TikTok": True, "YouTube": False},
+    "kinds": [],  # the user's own video templates (see app/services/kinds.py)
 }
 
 SAMPLE_VIDEOS = [
@@ -73,6 +74,10 @@ def patch_studio(session: Session, patch: dict[str, Any]) -> dict[str, Any]:
             value = merged
         elif key in ("cost", "conn"):
             value = {**(row.value or {}), **value}
+        elif key == "kinds":
+            from app.services import kinds
+
+            value = kinds.sanitize_custom(value)
         row.value = value
         session.add(row)
     session.commit()
