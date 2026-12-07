@@ -23,7 +23,7 @@ NARRATOR = "الراوي"
 _AR_DIGITS = str.maketrans("٠١٢٣٤٥٦٧٨٩", "0123456789")
 _SHOT = re.compile(r"^\s*لقطة\s*[\d٠-٩]*\s*(?:\[([^\]]*)\])?\s*(.*)$")
 _CHAR = re.compile(r"^\s*الشخصية\s+([^:：]+?)\s*[:：]\s*(.*)$")
-_KEY = re.compile(r"^\s*(الأسلوب|الاسلوب|المكان)\s*[:：]\s*(.*)$")
+_KEY = re.compile(r"^\s*(الأسلوب|الاسلوب|المكان|النوع|اللهجة)\s*[:：]\s*(.*)$")
 _FIELD = re.compile(r"^\s*(EN|صورة|حركة|مع|صوت)\s*[:：]\s*(.*)$", re.IGNORECASE)
 
 # camera words (Arabic or English) -> framing for the image prompt
@@ -59,10 +59,24 @@ class Shot:
         return CAMERAS.get(c, c or "cinematic medium shot")
 
 
+CARTOON = "cartoon"
+HISTORY = "history"
+CARTOON_STYLE = ("adorable 3D animated feature film still, cute fluffy anthropomorphic animal characters with big "
+                 "expressive eyes, soft warm cinematic lighting, highly detailed fur, vibrant colours, shallow depth of field")
+HISTORY_STYLE = "cinematic photorealistic film still, warm natural light, shallow depth of field"
+
+
+def genre_of(word: str) -> str:
+    w = word.strip().lower()
+    return CARTOON if any(k in w for k in ("كرتون", "رسوم", "انمي", "أنمي", "cartoon", "animated", "3d")) else HISTORY
+
+
 @dataclass
 class Drama:
     style: str = ""
     place: str = ""
+    genre: str = HISTORY  # history (photorealistic, two-line subtitle) | cartoon (3D animals, top subtitle)
+    dialect: str = ""  # Arabic dialect name: picks matching edge-tts voices (مغربية، مصرية…)
     characters: dict[str, Character] = field(default_factory=dict)
     shots: list[Shot] = field(default_factory=list)
 
@@ -87,10 +101,15 @@ def parse(script: str) -> Drama:
         if not line:
             continue
         if m := _KEY.match(line):
-            if m.group(1) == "المكان":
-                d.place = m.group(2).strip()
+            k, val = m.group(1), m.group(2).strip()
+            if k == "المكان":
+                d.place = val
+            elif k == "النوع":
+                d.genre = genre_of(val)
+            elif k == "اللهجة":
+                d.dialect = val
             else:
-                d.style = m.group(2).strip()
+                d.style = val
             continue
         if m := _CHAR.match(line):
             name = m.group(1).strip()
@@ -115,6 +134,8 @@ def parse(script: str) -> Drama:
             if text or f.get("صورة"):
                 d.shots.append(Shot(len(d.shots), camera, speaker, text, f.get("EN", ""), f.get("صورة", ""),
                                     f.get("حركة", ""), cast))
+    if not d.style:
+        d.style = CARTOON_STYLE if d.genre == CARTOON else HISTORY_STYLE
     for s in d.shots:  # only cast members that are defined characters with a look
         s.cast = [c for c in s.cast if c in d.characters and d.characters[c].look]
     return d
@@ -155,7 +176,8 @@ _ELEVEN_ID = re.compile(r"^[A-Za-z0-9]{18,24}$")
 
 def voice_kind(desc: str) -> str:
     d = desc.strip()
-    if any(w in d for w in ("طفل", "طفلة", "صبي", "ولد", "بنت صغيرة")):
+    if any(w in d for w in ("طفل", "طفلة", "صبي", "ولد", "بنت صغيرة", "صغير", "صغيرة", "قطة", "قط ", "كتكوت",
+                            "أرنب", "ارنب", "حيوان", "كرتون", "cute", "kid")) or d in ("قط", "صغير"):
         return "child"
     if any(w in d for w in ("امرأة", "امراة", "فتاة", "سيدة", "أنثى", "عجوز امرأة", "ملكة", "woman", "female")):
         return "woman"
@@ -164,21 +186,56 @@ def voice_kind(desc: str) -> str:
     return "man"
 
 
+# edge-tts voices per dialect: (male, female)
+DIALECTS = {
+    "مغرب": ("ar-MA-JamalNeural", "ar-MA-MounaNeural"), "دارج": ("ar-MA-JamalNeural", "ar-MA-MounaNeural"),
+    "مصر": ("ar-EG-ShakirNeural", "ar-EG-SalmaNeural"), "خليج": ("ar-SA-HamedNeural", "ar-SA-ZariyahNeural"),
+    "سعود": ("ar-SA-HamedNeural", "ar-SA-ZariyahNeural"), "إمارات": ("ar-AE-HamdanNeural", "ar-AE-FatimaNeural"),
+    "امارات": ("ar-AE-HamdanNeural", "ar-AE-FatimaNeural"), "كويت": ("ar-KW-FahedNeural", "ar-KW-NouraNeural"),
+    "شام": ("ar-SY-LaithNeural", "ar-SY-AmanyNeural"), "سوري": ("ar-SY-LaithNeural", "ar-SY-AmanyNeural"),
+    "لبنان": ("ar-LB-RamiNeural", "ar-LB-LaylaNeural"), "أردن": ("ar-JO-TaimNeural", "ar-JO-SanaNeural"),
+    "اردن": ("ar-JO-TaimNeural", "ar-JO-SanaNeural"), "جزائر": ("ar-DZ-IsmaelNeural", "ar-DZ-AminaNeural"),
+    "تونس": ("ar-TN-HediNeural", "ar-TN-ReemNeural"), "عراق": ("ar-IQ-BasselNeural", "ar-IQ-RanaNeural"),
+    "يمن": ("ar-YE-SalehNeural", "ar-YE-MaryamNeural"), "ليبي": ("ar-LY-OmarNeural", "ar-LY-ImanNeural"),
+}
+# pitch per kind of character (edge-tts): small/cute creatures sound higher, old men a bit lower
+PITCH = {"child": 35, "old_man": -8, "man": 0, "woman": 0}
+
+
+def dialect_voices(dialect: str) -> tuple[str, str] | None:
+    return next((v for k, v in DIALECTS.items() if k in dialect), None)
+
+
 def cast_voices(d: Drama, narrator: dict) -> list[dict]:
-    """One {elevenlabs, edge} voice per shot: the narrator's for narration, a distinct one per character."""
-    taken = {"elevenlabs": {narrator.get("elevenlabs")}, "edge": {narrator.get("edge")}}
+    """One voice per shot: the narrator's for narration, a distinct one per character.
+    A voice is {elevenlabs: id, edge: name, edge_pitch: "+0Hz"}. With a dialect, edge voices come from it;
+    two characters on the same edge voice are told apart by pitch."""
+    local = dialect_voices(d.dialect)
+    if local:
+        narrator = {**narrator, "edge": local[0], "edge_pitch": "+0Hz"}
+    taken_eleven = {narrator.get("elevenlabs")}
+    taken_edge = {(narrator.get("edge"), 0)}
     per_char: dict[str, dict] = {}
     for name, ch in d.characters.items():
         kind = voice_kind(ch.voice)
-        v = {}
-        for provider, table in (("elevenlabs", ELEVEN), ("edge", EDGE)):
-            if provider == "elevenlabs" and _ELEVEN_ID.match(ch.voice.strip()):
-                v[provider] = ch.voice.strip()
-                continue
-            options = table[kind]
-            pick = next((o for o in options if o not in taken[provider]), options[len(per_char) % len(options)])
-            taken[provider].add(pick)
-            v[provider] = pick
+        v: dict = {}
+        if _ELEVEN_ID.match(ch.voice.strip()):
+            v["elevenlabs"] = ch.voice.strip()
+        else:
+            options = ELEVEN[kind]
+            v["elevenlabs"] = next((o for o in options if o not in taken_eleven), options[len(per_char) % len(options)])
+        taken_eleven.add(v["elevenlabs"])
+        if local:
+            edge = local[1] if kind in ("woman", "child") else local[0]
+        else:
+            options = EDGE[kind]
+            edge = next((o for o in options if all(o != e for e, _ in taken_edge)), options[len(per_char) % len(options)])
+        pitch = PITCH[kind]
+        while (edge, pitch) in taken_edge:  # same voice as someone else: shift the pitch
+            pitch += 12
+        taken_edge.add((edge, pitch))
+        v["edge"] = edge
+        v["edge_pitch"] = f"{pitch:+d}Hz"
         per_char[name] = v
     return [per_char.get(s.speaker, narrator) if s.speaker != NARRATOR else narrator for s in d.shots]
 
@@ -186,7 +243,8 @@ def cast_voices(d: Drama, narrator: dict) -> list[dict]:
 # ---------- prompts ----------
 
 def portrait_prompt(d: Drama, ch: Character) -> str:
-    return (f"{d.style}. Character reference sheet: one person, full body, standing, facing the camera, "
+    who = "one character" if d.genre == CARTOON else "one person"
+    return (f"{d.style}. Character reference sheet: {who}, full body, standing, facing the camera, "
             f"plain light grey studio background, even lighting, no text. {ch.look}")
 
 
@@ -194,13 +252,16 @@ def shot_prompt(d: Drama, s: Shot) -> str:
     who = " ".join(f"{name}: {d.characters[name].look}." for name in s.cast)
     keep = ("Keep every character's face, hair, beard, body and clothing exactly as in the reference images. "
             if s.cast else "")
+    finish = ("3D animated film look, soft lighting, cute and expressive" if d.genre == CARTOON
+              else "realistic, dramatic lighting")
     return (f"{d.style}. {s.framing}. Setting: {d.place}. Scene: {s.image}. {who} {keep}"
-            "Vertical 9:16 cinematic composition, realistic, dramatic lighting, no text, no captions, no watermark.")
+            f"Vertical 9:16 cinematic composition, {finish}, no text, no captions, no watermark.")
 
 
 def motion_prompt(d: Drama, s: Shot) -> str:
+    kind = "Smooth, playful 3D animation" if d.genre == CARTOON else "Realistic motion"
     return (f"{s.motion or 'subtle natural movement, slow cinematic camera push in'}. "
-            "Realistic motion, keep faces and clothing consistent, no text.")
+            f"{kind}, keep faces and clothing consistent, no text.")
 
 
 def key(*parts: str) -> str:

@@ -19,7 +19,8 @@ def init_db() -> None:
 
 
 # Columns added after the first release: create_all() never alters an existing table.
-_NEW_COLUMNS = {"video": {"kind": "VARCHAR NOT NULL DEFAULT 'motion'", "animate": "BOOLEAN NOT NULL DEFAULT 0"}}
+_NEW_COLUMNS = {"video": {"kind": "VARCHAR NOT NULL DEFAULT 'motion'", "animate": "BOOLEAN NOT NULL DEFAULT 0",
+                        "genre": "VARCHAR NOT NULL DEFAULT 'history'"}}
 
 
 def _add_missing_columns() -> None:

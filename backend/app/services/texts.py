@@ -131,3 +131,20 @@ def race_template(studio: dict[str, Any], title: str) -> str:
         "الإمارات,4,8,10,14,7\n"
         "السعودية,7,9,11,18,4\n"
     )
+
+
+def cartoon_template(studio: dict[str, Any], title: str) -> str:
+    """A cute talking-animal short in the channel's dialect (Moroccan Darija by default)."""
+    dialect = studio.get("channel", {}).get("dialect") or "مغربية"
+    return (
+        "النوع: كرتون\n"
+        f"اللهجة: {dialect}\n"
+        "المكان: a rainy city street in autumn, wet cobblestones, puddles, falling orange leaves, blurred shop lights\n"
+        "الشخصية القطة: small fluffy orange tabby kitten, big green eyes, yellow raincoat with hood and buttons, "
+        "yellow rubber boots | صوت: قطة صغيرة\n"
+        f"لقطة 1 [واسعة] القطة: {title} 😻 | صورة: the kitten standing in a puddle, waving at the camera | حركة: she waves and smiles\n"
+        "لقطة 2 [قريبة] القطة: شوفو شنو كاين اليوم! | صورة: close-up of the kitten looking surprised | حركة: her eyes go wide\n"
+        "لقطة 3 [متوسطة] القطة: الشتا كتصب وأنا فرحانة 🌧️ | صورة: the kitten jumping in the puddle, water splashing | حركة: she jumps and splashes\n"
+        "لقطة 4 [من تحت] القطة: كوكو كوكو ميمي | صورة: the yellow boots stomping in the water | حركة: boots stomp to the rhythm\n"
+        "لقطة 5 [متوسطة] القطة: تابعوني باش تشوفو الجديد 💛 | صورة: the kitten dancing happily in the rain | حركة: she dances and spins"
+    )

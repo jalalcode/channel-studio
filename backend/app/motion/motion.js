@@ -382,6 +382,7 @@ window.setup = function (s) {
   }
   if (s.mode === 'drama') {
     document.body.classList.add('drama', 'has-footage')
+    if (s.genre === 'cartoon') document.body.classList.add('cartoon')
     XFADE = 0.2
     $('#watermark').textContent = s.watermark || ''
     return document.fonts.ready.then(() => document.fonts.load('700 40px Readex')).then(() => true)

@@ -25,7 +25,8 @@ async def write_script(video_id: str, s: Session = Depends(get_session)):
     if v.kind == "race":
         text = await ai.race_data(texts.claude_md(st), v.title)
     elif v.kind == "drama":
-        text = await ai.drama_script(texts.claude_md(st), v.title, int(st["channel"]["len"]))
+        text = await ai.drama_script(texts.claude_md(st), v.title, int(st["channel"]["len"]), v.genre,
+                                     st["channel"].get("dialect", ""))
     else:
         text = await ai.script(texts.claude_md(st), v.title, int(st["channel"]["len"]))
     return ok(svc.to_dict(svc.set_script(s, v, text)), "كتب الكاتب السكربت")

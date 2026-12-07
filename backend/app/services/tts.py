@@ -72,12 +72,12 @@ async def _elevenlabs(text: str, out: Path, voice_id: str | None = None) -> list
                                 al.get("character_end_times_seconds", []))
 
 
-async def _edge(text: str, out: Path, voice: str | None = None) -> list[Word]:
+async def _edge(text: str, out: Path, voice: str | None = None, pitch: str = "+0Hz") -> list[Word]:
     import edge_tts
 
     words: list[Word] = []
     audio = bytearray()
-    comm = edge_tts.Communicate(text, voice or get_settings().edge_voice, boundary="WordBoundary")
+    comm = edge_tts.Communicate(text, voice or get_settings().edge_voice, pitch=pitch, boundary="WordBoundary")
     async for chunk in comm.stream():
         if chunk["type"] == "audio":
             audio.extend(chunk["data"])
@@ -148,7 +148,7 @@ async def synthesize_scenes(scenes: list[Scene], folder: Path, progress=None,
                 elif used == "elevenlabs":
                     words = await _elevenlabs(scene.narration, out, voice.get("elevenlabs"))
                 elif used == "edge":
-                    words = await _edge(scene.narration, out, voice.get("edge"))
+                    words = await _edge(scene.narration, out, voice.get("edge"), voice.get("edge_pitch") or "+0Hz")
                 else:
                     raise ValueError(f"unknown TTS provider {used}")
                 media_tools.duration(out)  # validates the file

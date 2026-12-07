@@ -63,7 +63,11 @@
 - **الرسم**: `motion.build_drama_story` (`mode: "drama"`)، وفي `motion.js` يخفي وضع الدراما المشاهد والشارة،
   ويعرض الصورة/المقطع بملء الشاشة (`poseFootage`، تلاشٍ 0.2ث) وسطري الترجمة (`poseSubtitle`) والعلامة المائية.
   المقطع الأقصر من اللقطة يثبت على آخر إطار (`broll.cut_frames(loop=False)`). الموسيقى `soundtrack.mix(mood="drama")` بلا «ووش».
-- **قاعدة البيانات**: عمودا `kind` و`animate` جديدان؛ `db._add_missing_columns` يضيفهما لقاعدة موجودة (لأن `create_all` لا يعدّل الجداول).
+- **أسلوب الكرتون** (`Video.genre == "cartoon"`، وسطر «النوع: كرتون» في السكربت هو المرجع عند الرسم): أسلوب صور افتراضي
+  `CARTOON_STYLE` وبرومتات بلا «realistic»، و«اللهجة:» تختار أصوات edge من `DIALECTS` (والراوي أيضًا)، و`PITCH` يرفع نبرة
+  الحيوانات الصغيرة ويفرّق بين شخصيتين على نفس الصوت (`edge_pitch` → `edge_tts.Communicate(pitch=)`). القالب يضع
+  `body.cartoon` (ترجمة أعلى الشاشة، بلا علامة مائية)، والموسيقى `mood="cartoon"`. `ai.drama_script(genre=, dialect=)`.
+- **قاعدة البيانات**: أعمدة `kind` و`animate` و`genre` جديدة؛ `db._add_missing_columns` يضيفهما لقاعدة موجودة (لأن `create_all` لا يعدّل الجداول).
   تغيير `animate` يلغي الفيديو فقط (الصوت يبقى).
 
 ### سباق الأعمدة (`Video.kind == "race"`)

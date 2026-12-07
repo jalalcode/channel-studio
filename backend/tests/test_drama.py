@@ -222,3 +222,56 @@ def test_drama_pipeline_with_placeholder_pictures(client, monkeypatch):
     # turning animation on keeps the voice and asks for a new video
     v = data(client.patch(f"/api/videos/{vid}", json={"animate": True}))["data"]
     assert v["animate"] and v["video_url"] is None and v["audio_url"] and v["stage"] == 4
+
+
+# ---------- cartoon style ----------
+
+def test_cartoon_genre_dialect_voices_and_prompts():
+    d = drama.parse(texts.cartoon_template({"channel": {"dialect": "مغربية"}}, "نهار الشتا"))
+    assert d.genre == drama.CARTOON and d.dialect == "مغربية" and not drama.problems(d)
+    p = drama.shot_prompt(d, d.shots[0])
+    assert "3D animated" in p and "realistic" not in p and "yellow raincoat" in p
+    assert "one character" in drama.portrait_prompt(d, d.characters["القطة"])
+    voices = drama.cast_voices(d, {"elevenlabs": "N", "edge": "ar-SA-HamedNeural"})
+    assert voices[0]["edge"] == "ar-MA-MounaNeural" and voices[0]["edge_pitch"] == "+35Hz"
+
+
+def test_dialect_narrator_and_same_voice_characters_differ_by_pitch():
+    d = drama.parse("النوع: كرتون\nاللهجة: مصرية\nالشخصية أ: x | صوت: رجل شاب\nالشخصية ب: y | صوت: رجل شاب\n"
+                    "لقطة 1 الراوي: كلام\nلقطة 2 أ: كلام\nلقطة 3 ب: كلام")
+    v = drama.cast_voices(d, {"elevenlabs": "N", "edge": "ar-SA-HamedNeural"})
+    assert v[0]["edge"] == "ar-EG-ShakirNeural"  # the narrator speaks the dialect too
+    assert v[1]["edge"] == v[2]["edge"] == "ar-EG-ShakirNeural"
+    assert len({v[0]["edge_pitch"], v[1]["edge_pitch"], v[2]["edge_pitch"]}) == 3
+
+
+def test_edge_gets_the_character_pitch(tmp_path, monkeypatch):
+    import edge_tts
+
+    from app.services import tts
+    from app.services.script_parser import Scene
+
+    seen = {}
+
+    class FakeCommunicate:
+        def __init__(self, text, voice, *, pitch="+0Hz", boundary="SentenceBoundary"):
+            seen.update(voice=voice, pitch=pitch)
+
+        async def stream(self):
+            yield {"type": "audio", "data": b""}
+
+    monkeypatch.setattr(edge_tts, "Communicate", FakeCommunicate)
+    monkeypatch.setattr(tts.media_tools, "duration", lambda p: 1.0)
+    monkeypatch.setattr(tts, "provider_chain", lambda: ["edge"])
+    asyncio.run(tts.synthesize_scenes([Scene(0, "مرحبا", "", 0)], tmp_path, None,
+                                      [{"edge": "ar-MA-MounaNeural", "edge_pitch": "+35Hz"}]))
+    assert seen == {"voice": "ar-MA-MounaNeural", "pitch": "+35Hz"}
+
+
+def test_cartoon_video_uses_the_cartoon_template(client):
+    v = data(client.post("/api/videos", json={"title": "قطة تحت الشتا", "kind": "drama", "genre": "cartoon"}))["data"]
+    assert v["genre"] == "cartoon"
+    v = data(client.post(f"/api/videos/{v['id']}/template"))["data"]
+    assert "النوع: كرتون" in v["script"] and v["drama"]["problems"] == []
+    m = data(client.post("/api/videos", json={"title": "عادي", "genre": "cartoon"}))["data"]
+    assert m["kind"] == "motion" and m["genre"] == "history"  # genre only applies to dramas

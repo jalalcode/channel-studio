@@ -61,7 +61,7 @@ def build_story(designs: list[dict], words: list[list[dict]], durations: list[fl
 
 
 def build_drama_story(shots: list, words: list[list[dict]], durations: list[float], accent: str,
-                      backgrounds: list[dict | None], watermark: str = "") -> dict:
+                      backgrounds: list[dict | None], watermark: str = "", genre: str = "history") -> dict:
     """Timeline for a drama: one picture/clip per shot with its subtitle (Arabic, English above)."""
     s = get_settings()
     captions, t = [], 0.0
@@ -72,6 +72,7 @@ def build_drama_story(shots: list, words: list[list[dict]], durations: list[floa
         t += d
     return {
         "mode": "drama",
+        "genre": genre,
         "accent": accent,
         "duration": round(t, 3),
         "watermark": watermark,

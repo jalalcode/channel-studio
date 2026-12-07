@@ -33,7 +33,8 @@ class Video(SQLModel, table=True):
     video_hash: str | None = None
     video_duration: float | None = None
     video_approved: bool = False
-    animate: bool = False  # drama: turn the AI stills into AI video clips (costs more)
+    animate: bool = False
+    genre: str = "history"  # drama: history | cartoon (chooses the template and Claude's brief)  # drama: turn the AI stills into AI video clips (costs more)
 
     # background job (voice or render)
     job_kind: str | None = None

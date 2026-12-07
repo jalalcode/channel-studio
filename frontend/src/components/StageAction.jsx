@@ -40,6 +40,8 @@ export default function StageAction({ video: v }) {
           text={
             race
               ? 'الصق بياناتك (من Sheets أو Excel أو CSV) أو ابدأ من قالب. يجهّز Claude مسودة أرقام، لكن تحقق منها من المصدر قبل النشر.'
+              : drama && v.genre === 'cartoon'
+              ? `يكتب الكاتب فيديو كرتون ${studio?.channel.len ?? 45} ثانية: حيوان لطيف بشكل ثابت يتكلم بلهجة القناة.`
               : drama
               ? `يكتب الكاتب دراما ${studio?.channel.len ?? 45} ثانية: شخصيات بوصف ثابت، وحوار، ووصف صورة وحركة لكل لقطة.`
               : `وكيل الكاتب يكتب سكربت ${studio?.channel.len ?? 45} ثانية حسب CLAUDE.md.`

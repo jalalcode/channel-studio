@@ -22,6 +22,7 @@ def to_dict(v: Video) -> dict[str, Any]:
         "job": {"kind": v.job_kind, "status": v.job_status, "progress": round(v.job_progress, 3), "message": v.job_message},
         "kind": v.kind,
         "animate": v.animate,
+        "genre": v.genre,
         "drama": _drama_info(v) if v.kind == "drama" else None,
         "race": _race_info(v) if v.kind == "race" else None,
     }
@@ -63,8 +64,10 @@ def _not_busy(v: Video) -> None:
         raise AppError("busy", "انتظر حتى ينتهي التوليد الجاري")
 
 
-def create(s: Session, title: str, kind: str = "motion") -> Video:
-    return _save(s, Video(title=title.strip(), kind=kind if kind in ("motion", "drama", "race") else "motion"))
+def create(s: Session, title: str, kind: str = "motion", genre: str = "history") -> Video:
+    kind = kind if kind in ("motion", "drama", "race") else "motion"
+    genre = genre if kind == "drama" and genre in ("history", "cartoon") else "history"
+    return _save(s, Video(title=title.strip(), kind=kind, genre=genre))
 
 
 def update(s: Session, v: Video, data: dict[str, Any]) -> Video:
@@ -112,7 +115,8 @@ def set_script(s: Session, v: Video, script: str) -> Video:
 def use_template(s: Session, v: Video) -> Video:
     if not v.script.strip():
         st = studio.get_studio(s)
-        make = {"drama": texts.drama_template, "race": texts.race_template}.get(v.kind, texts.template_script)
+        drama_make = texts.cartoon_template if v.genre == "cartoon" else texts.drama_template
+        make = {"drama": drama_make, "race": texts.race_template}.get(v.kind, texts.template_script)
         v.script = make(st, v.title)
     v.stage = max(v.stage, 1)
     return _save(s, v)

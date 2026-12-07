@@ -81,13 +81,30 @@ DRAMA_FORMAT = """الأسلوب: <English: visual style, era, light>
 لقطة <N> [<واسعة|متوسطة|قريبة|قريبة جدا|من فوق|من تحت|من الخلف>] <اسم المتكلم أو الراوي>: <الجملة المنطوقة بالعربية> | EN: <English subtitle> | صورة: <English: what the frame shows> | حركة: <English: how people and camera move> | مع: <أسماء من في الصورة، مفصولة بفاصلة>"""
 
 
-async def drama_script(rules: str, title: str, seconds: int) -> str:
-    """A short historical drama: characters with fixed looks, shots with dialogue, image and motion prompts."""
+CARTOON_BRIEF = (
+    "النوع كرتون: اكتب في أول السكربت «النوع: كرتون» و«اللهجة: {dialect}».\n"
+    "- البطل حيوان لطيف (قطة، أرنب، كتكوت…) بملابس مميزة ثابتة (مثل معطف مطر أصفر وجزمة)، ووصفه بالإنجليزية دقيق "
+    "(نوع الحيوان، لون الفرو، العينان، الملابس بألوانها). شخصية أو شخصيتان فقط.\n"
+    "- الأسلوب: adorable 3D animated feature film still, cute fluffy animal, big expressive eyes, soft warm lighting.\n"
+    "- الكلام بلهجة {dialect} العامية كما يتكلمها الناس، جمل قصيرة مضحكة أو لطيفة، ويجوز إيموجي واحد في آخر الجملة.\n"
+    "- لا حاجة للترجمة الإنجليزية (اترك EN)، ولا للراوي إلا نادرًا. صوت الحيوان الصغير: «صوت: قطة صغيرة» أو «طفل».\n"
+    "- الصور والحركة لطيفة ومرحة (يرقص، يقفز في بركة ماء، يلوّح بيده…)، وكل لقطة 2 إلى 4 ثوانٍ.\n"
+)
+
+
+async def drama_script(rules: str, title: str, seconds: int, genre: str = "history", dialect: str = "") -> str:
+    """A short drama: characters with fixed looks, shots with dialogue, image and motion prompts.
+    genre "cartoon": a cute 3D animal speaking the channel's dialect."""
+    cartoon = genre == "cartoon"
+    intro = ("أنت كاتب ومخرج فيديوهات كرتون قصيرة عمودية لحيوانات لطيفة تتكلم، تُولَّد صورها وحركتها بالذكاء الاصطناعي.\n"
+             if cartoon else
+             "أنت كاتب ومخرج دراما تاريخية قصيرة لفيديوهات عمودية تُولَّد صورها وحركتها بالذكاء الاصطناعي.\n")
+    brief = CARTOON_BRIEF.format(dialect=dialect or "القناة") if cartoon else ""
     text = await _ask(
-        "أنت كاتب ومخرج دراما تاريخية قصيرة لفيديوهات عمودية تُولَّد صورها وحركتها بالذكاء الاصطناعي.\n"
+        intro +
         f"قواعد القناة (CLAUDE.md):\n{rules}\n\n"
-        f"اكتب دراما مدتها نحو {seconds} ثانية عن: «{title}».\n"
-        f"الصيغة بالضبط، سطر لكل عنصر:\n{DRAMA_FORMAT}\n\n"
+        f"اكتب {'فيديو' if cartoon else 'دراما'} مدته نحو {seconds} ثانية عن: «{title}».\n"
+        f"الصيغة بالضبط، سطر لكل عنصر:\n{DRAMA_FORMAT}\n\n" + brief +
         "قواعد:\n"
         "- 8 إلى 14 لقطة، كل لقطة جملة واحدة قصيرة (3 إلى 12 كلمة) تُنطق في نحو 2 إلى 5 ثوانٍ.\n"
         "- اعتمد على الحوار بين الشخصيات، والراوي للتمهيد والانتقال والخاتمة فقط. ابدأ بلقطة تشد من أول ثانيتين.\n"

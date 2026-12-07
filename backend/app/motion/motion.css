@@ -170,3 +170,10 @@ body.race-rtl .r-name { text-align: left; }
 body.race-rtl .r-flag { right: auto; left: 6px; }
 body.race-rtl .r-counter { left: 60px; }
 body.race-rtl .r-unit { left: 20px; }
+
+/* cartoon: one Arabic line at the top, no watermark, lighter shade */
+body.cartoon #subtitle { top: 200px; }
+body.cartoon #subtitle .ar { font-size: 70px; }
+body.cartoon #subtitle .en:empty { display: none; }
+body.cartoon #watermark { display: none; }
+body.cartoon #shade { background: linear-gradient(180deg, rgba(0,0,0,0.45) 0%, transparent 22%); }
