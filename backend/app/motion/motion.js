@@ -269,7 +269,11 @@ function poseChip(t, idx) {
 // ---------- public ----------
 window.setup = function (s) {
   story = s
-  document.documentElement.style.setProperty('--accent', s.accent)
+  const root = document.documentElement.style
+  root.setProperty('--accent', s.accent)
+  // the template's mood: background tints and the paper colour of chips and captions
+  const th = s.theme || {}
+  ;['bg-1', 'bg-2', 'bg-3', 'paper'].forEach((k) => (th[k] ? root.setProperty('--' + k, th[k]) : root.removeProperty('--' + k)))
   const css = `@font-face{font-family:"Readex";font-weight:700;src:url("${s.fonts.bold}")}
     @font-face{font-family:"Readex";font-weight:500;src:url("${s.fonts.medium}")}`
   // setup may run again (the editor's live preview): replace what the last call built

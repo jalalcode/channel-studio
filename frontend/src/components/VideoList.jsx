@@ -3,10 +3,12 @@ import { Sparkles } from 'lucide-react'
 import { STATIONS, STAGE_NAMES, STAGE_COLOR } from '../lib/stages'
 import { useAiIdeas, useCreateVideo, useMeta } from '../hooks/useApi'
 import { useUi } from '../store/ui'
+import KindPicker, { KindIcon, useKinds } from './KindPicker'
 
 export default function VideoList({ videos }) {
   const [title, setTitle] = useState('')
-  const { selectedId, select, filter, setFilter } = useUi()
+  const { selectedId, select, filter, setFilter, kind, setKind } = useUi()
+  const { byId } = useKinds()
   const { data: meta } = useMeta()
   const create = useCreateVideo()
   const ideas = useAiIdeas()
@@ -16,11 +18,14 @@ export default function VideoList({ videos }) {
     e.preventDefault()
     const t = title.trim()
     if (!t) return
-    create.mutate(t, { onSuccess: () => setTitle('') })
+    create.mutate({ title: t, kind }, { onSuccess: () => setTitle('') })
   }
 
   return (
     <div className="card">
+      <div className="mb-3">
+        <KindPicker value={kind} onChange={setKind} />
+      </div>
       <form onSubmit={submit} className="flex flex-wrap gap-2">
         <input
           value={title}
@@ -34,7 +39,7 @@ export default function VideoList({ videos }) {
       </form>
       <div className="mt-2 flex flex-wrap items-center gap-2">
         {meta?.ai_enabled && (
-          <button className="btn btn-ai" onClick={() => ideas.mutate()} disabled={ideas.isPending}>
+          <button className="btn btn-ai" onClick={() => ideas.mutate(kind)} disabled={ideas.isPending}>
             <Sparkles className="size-4" />
             {ideas.isPending ? 'المسوّق يفكّر…' : 'اقترح ٥ أفكار مع Claude'}
           </button>
@@ -68,8 +73,16 @@ export default function VideoList({ videos }) {
                 ))}
               </span>
               <span className="flex justify-between gap-2 text-[13px] text-mute">
-                <span className={`pill ${STAGE_COLOR[v.stage]}`}>
-                  {v.job.status === 'running' ? 'يولّد…' : STAGE_NAMES[v.stage]}
+                <span className="flex items-center gap-1.5">
+                  <span className={`pill ${STAGE_COLOR[v.stage]}`}>
+                    {v.job.status === 'running' ? 'يولّد…' : STAGE_NAMES[v.stage]}
+                  </span>
+                  {byId[v.kind] && (
+                    <span className="inline-flex items-center gap-1" style={{ color: byId[v.kind].accent }}>
+                      <KindIcon name={byId[v.kind].icon} className="size-3.5" />
+                      <span className="text-mute">{byId[v.kind].name}</span>
+                    </span>
+                  )}
                 </span>
                 {/* the date stays saved to prefill the form, but only a scheduled video shows it */}
                 <span>{v.stage === 6 ? v.date : ''}</span>

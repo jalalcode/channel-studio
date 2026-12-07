@@ -75,16 +75,3 @@ def setup_prompt(studio: dict[str, Any], first_idea: str | None) -> str:
 
 6. اعمل commit وادفع التغييرات، ثم جرّب: /produce {first_idea or 'فكرة تجريبية'}"""
 
-
-def template_script(studio: dict[str, Any], title: str) -> str:
-    c = studio["channel"]
-    n = int(c.get("len") or 45)
-    a, b = round(n * 0.35), round(n * 0.75)
-    first = " ".join(title.split()[:2])
-    return (
-        f"مشهد 1 (0-2ث): {title}؟ خلني أوريك | على الشاشة: {first}\n"
-        f"مشهد 2 (2-{a}ث): المشكلة اللي يواجهها الكل… | على الشاشة: المشكلة\n"
-        f"مشهد 3 ({a}-{b}ث): الحل خطوة بخطوة… | على الشاشة: الحل\n"
-        f"مشهد 4 ({b}-{n - 3}ث): النتيجة… | على الشاشة: النتيجة\n"
-        f"مشهد 5 ({n - 3}-{n}ث): {c['cta']}"
-    )

@@ -15,6 +15,22 @@ def init_db() -> None:
     from app import models  # noqa: F401  (register tables)
 
     SQLModel.metadata.create_all(engine)
+    _add_missing_columns()
+
+
+# columns added after the first release: (table, column, SQL type and default)
+_NEW_COLUMNS = [("video", "kind", "VARCHAR NOT NULL DEFAULT 'explainer'")]
+
+
+def _add_missing_columns() -> None:
+    """create_all never alters an existing table, so add new columns to older databases here."""
+    from sqlalchemy import inspect, text
+
+    insp = inspect(engine)
+    with engine.begin() as conn:
+        for table, column, ddl in _NEW_COLUMNS:
+            if table in insp.get_table_names() and column not in {c["name"] for c in insp.get_columns(table)}:
+                conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {column} {ddl}"))
 
 
 def get_session() -> Iterator[Session]:

@@ -42,6 +42,10 @@
    كل تعديل يمر على `POST …/storyboard/preview` (نفس `sanitize_scene`). الحفظ يكتب `by: "manual"` ببصمة السكربت
    وحده، فيبقى حتى يتغير السكربت، ويلغي الفيديو المولّد (والموافقة) ويرجع المرحلة 5 إلى 4.
    التوقيت من كلمات الصوت إن وُجد صوت حالي، وإلا تقدير (`WORD_SECONDS`).
+6. **أنواع الفيديو** (`app/services/kinds.py`، عمود `video.kind`): كل نوع يعطي هيكل المشاهد (`starter_script`)،
+   وتوجيهًا للكاتب (`ai.script`) والمسوّق (`ai.ideas`) والمصمم (`ai.storyboard`)، وخيارات التصميم التلقائي (`auto`)،
+   وألوان القالب (`theme`: `accent`, `bg-1..3`, `paper` تصير متغيرات CSS في `setup`). النوع جزء من بصمة التصميم والفيديو.
+   الأعمدة الجديدة تُضاف لقواعد البيانات القديمة في `db._add_missing_columns`.
 
 ## خريطة العمل
 
@@ -90,7 +94,7 @@ npm run build                          # dist/ ، يقدّمه الـ backend ت
 | `ELEVENLABS_API_KEY`, `ELEVENLABS_VOICE_ID` | صوت ElevenLabs |
 | `EDGE_VOICE` | صوت edge-tts، الافتراضي `ar-SA-HamedNeural` |
 | `VIDEO_STYLE` | `motion` (الافتراضي) أو `classic` |
-| `ACCENT_COLOR` | لون الفيديو المتحرك، الافتراضي `#E8744F` |
+| `ACCENT_COLOR` | فارغ (الافتراضي): كل نوع فيديو بلونه. أو لون ثابت مثل `#E8744F` لكل الفيديوهات |
 | `CHROMIUM_PATH` | اختياري: متصفح Chromium بدل متصفح Playwright (مثلًا إن اختلف إصداره) |
 | `DATABASE_URL`, `MEDIA_DIR`, `CORS_ORIGINS` | قاعدة البيانات ومجلد الملفات المولّدة وCORS |
 
@@ -129,6 +133,7 @@ npm run build                          # dist/ ، يقدّمه الـ backend ت
 | تغيير قاعدة البيانات | `backend/.env` → `DATABASE_URL` | الإنتاج | `postgresql+psycopg://...` (أضف `uv add psycopg[binary]`) |
 | CORS للإنتاج | `backend/.env` → `CORS_ORIGINS` | نشر الواجهة على نطاق آخر | `["https://studio.example.com"]` |
 | عنوان الـ API للواجهة | `frontend/.env` → `VITE_API_URL` | الواجهة على نطاق آخر | `https://api.example.com` |
+| نوع فيديو جديد (قالب) | `backend/app/services/kinds.py`: مدخل في `KINDS` (الاسم، المشاهد، توجيه الكاتب والمصمم، `auto`، `theme`). الواجهة تقرؤه من `/api/meta`، وأيقونته في `frontend/src/components/KindPicker.jsx` (`ICONS`) | نوع محتوى جديد للقناة | `"recipe": {"name": "وصفة", "scenes": [...], ...}` |
 | شكل الفيديو المتحرك | `backend/app/motion/motion.css` (ألوان، أحجام) و`motion.js` (`BUILD`/`POSE` لكل نوع، `ENTER`, `EXIT`, `SPEED`) | تخصيص هوية القناة | `ACCENT_COLOR=#4F8CE8` في `.env` |
 | نوع لقطة جديد | `motion.js` (`BUILD.x` و`POSE.x`) + `storyboard.py` (`TYPES`, `sanitize`) + وصفه في `ai.storyboard` | — | — |
 | أيقونات أخرى | `backend/scripts/build_icons.mjs` (`NAMES`) ثم `node backend/scripts/build_icons.mjs` | — | — |

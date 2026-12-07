@@ -7,6 +7,7 @@ import { api } from '../api/client'
 import { STAGE_COLOR, STAGE_NAMES } from '../lib/stages'
 import { useUi } from '../store/ui'
 import StageAction from './StageAction'
+import KindPicker from './KindPicker'
 
 export default function VideoDetail({ video: v, videos }) {
   const act = useVideoAction()
@@ -53,6 +54,18 @@ export default function VideoDetail({ video: v, videos }) {
         onChange={(e) => setTitle(e.target.value)}
         className="rounded-none border-0 border-b bg-transparent px-0 py-1 font-display text-[22px] font-bold"
       />
+
+      <div className="mt-3">
+        <KindPicker
+          value={v.kind}
+          disabled={running}
+          onChange={(kind) => {
+            if (kind === v.kind) return
+            if (v.video_url && !window.confirm('تغيير النوع يغيّر ألوان الفيديو ولقطاته، فيُلغى الفيديو المولّد. تكمل؟')) return
+            patch({ kind })
+          }}
+        />
+      </div>
 
       <StageAction key={v.id} video={v} />
 

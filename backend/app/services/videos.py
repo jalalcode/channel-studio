@@ -6,12 +6,12 @@ from sqlmodel import Session, col, select
 from app.core.responses import AppError
 from app.models import Video
 from app.models.video import PLATFORMS, STAGES
-from app.services import jobs, studio, texts
+from app.services import jobs, kinds, studio
 
 
 def to_dict(v: Video) -> dict[str, Any]:
     return {
-        "id": v.id, "title": v.title, "stage": v.stage, "stage_name": STAGES[v.stage],
+        "id": v.id, "title": v.title, "kind": kinds.valid(v.kind), "stage": v.stage, "stage_name": STAGES[v.stage],
         "script": v.script, "checks": v.checks, "date": v.date, "plat": v.plat,
         "created_at": v.created_at.isoformat(),
         "audio_url": f"/media/{v.audio_path}" if v.audio_path else None,
@@ -46,8 +46,8 @@ def _not_busy(v: Video) -> None:
         raise AppError("busy", "انتظر حتى ينتهي التوليد الجاري")
 
 
-def create(s: Session, title: str) -> Video:
-    return _save(s, Video(title=title.strip()))
+def create(s: Session, title: str, kind: str | None = None) -> Video:
+    return _save(s, Video(title=title.strip(), kind=kinds.valid(kind)))
 
 
 def update(s: Session, v: Video, data: dict[str, Any]) -> Video:
@@ -55,6 +55,10 @@ def update(s: Session, v: Video, data: dict[str, Any]) -> Video:
         _not_busy(v)
         v.script = data["script"]
         _invalidate_media(v)
+    if data.get("kind") is not None and kinds.valid(data["kind"]) != v.kind:
+        _not_busy(v)
+        v.kind = kinds.valid(data["kind"])
+        _video_outdated(s, v)  # new colours and shot style
     if data.get("title") is not None:
         v.title = data["title"].strip()
     if data.get("checks") is not None:
@@ -86,7 +90,8 @@ def set_script(s: Session, v: Video, script: str) -> Video:
 
 def use_template(s: Session, v: Video) -> Video:
     if not v.script.strip():
-        v.script = texts.template_script(studio.get_studio(s), v.title)
+        c = studio.get_studio(s)["channel"]
+        v.script = kinds.starter_script(v.kind, v.title, int(c.get("len") or 45), c["cta"])
     v.stage = max(v.stage, 1)
     return _save(s, v)
 
@@ -207,7 +212,7 @@ def _storyboard_dict(v: Video, scenes, designs, by, sb) -> dict[str, Any]:
         "icons": sorted(sb.icons()),
         "scenes": [{"narration": sc.narration, "onscreen": sc.onscreen, "words": sc.narration.split(), **d}
                    for sc, d in zip(scenes, designs)],
-        "story": shots.preview_story(designs, words, durations),
+        "story": shots.preview_story(designs, words, durations, shots.story_theme(v)),
     }
 
 
@@ -243,4 +248,4 @@ def preview_storyboard(v: Video, raw: list) -> dict[str, Any]:
     scenes = _scenes_or_fail(v)
     designs = shots.sanitize_all(v, raw)
     words, durations, _ = shots.timing(v, scenes)
-    return {"scenes": designs, "story": shots.preview_story(designs, words, durations)}
+    return {"scenes": designs, "story": shots.preview_story(designs, words, durations, shots.story_theme(v))}
