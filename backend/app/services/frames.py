@@ -13,6 +13,12 @@ INK = (243, 236, 230)
 MUTE = (201, 184, 170)
 RAQM = features.check("raqm")
 
+# Layout. The bottom ~25% of a vertical video is covered by player controls and by
+# the TikTok/Reels/Shorts overlays (description, buttons), so text stays above it.
+KEYWORD_CENTER = 640
+CAPTION_BOTTOM = 1400
+CAPTION_MAX_LINES = 4
+
 
 @lru_cache
 def font(weight: str, size: int) -> ImageFont.FreeTypeFont:
@@ -103,22 +109,31 @@ def draw_scene(out: Path, *, channel: str, onscreen: str, narration: str, index:
     f = font("Bold", size)
     lines = wrap(d, onscreen, f, W - 160)[:3]
     block_h = int(len(lines) * size * 1.25)
-    top = 760 - block_h // 2
+    top = KEYWORD_CENTER - block_h // 2
     bottom = _center_lines(d, lines, f, top, INK)
     d.rounded_rectangle((W // 2 - 90, bottom + 20, W // 2 + 90, bottom + 34), radius=7, fill=accent)
 
     # bottom: narration caption
     if narration:
-        cf = font("Medium", 56)
-        clines = wrap(d, narration, cf, W - 220)[:5]
-        lh = int(56 * 1.45)
+        # long lines get a smaller font rather than losing words
+        csize = 56
+        while True:
+            cf = font("Medium", csize)
+            clines = wrap(d, narration, cf, W - 220)
+            if len(clines) <= CAPTION_MAX_LINES or csize <= 40:
+                break
+            csize -= 4
+        if len(clines) > CAPTION_MAX_LINES:
+            clines = clines[:CAPTION_MAX_LINES]
+            clines[-1] += "…"
+        lh = int(csize * 1.45)
         box_h = len(clines) * lh + 70
-        y0 = 1640 - box_h
+        y0 = CAPTION_BOTTOM - box_h
         overlay = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-        ImageDraw.Draw(overlay).rounded_rectangle((70, y0, W - 70, 1640), radius=36, fill=(12, 9, 8, 200))
+        ImageDraw.Draw(overlay).rounded_rectangle((70, y0, W - 70, CAPTION_BOTTOM), radius=36, fill=(12, 9, 8, 200))
         img.paste(Image.alpha_composite(img.convert("RGBA"), overlay).convert("RGB"))
         d = ImageDraw.Draw(img)
-        _center_lines(d, clines, cf, y0 + 38, INK, gap=1.45)
+        _center_lines(d, clines, cf, y0 + 35, INK, gap=1.45)
 
-    d.text((W // 2, 1760), f"{index + 1} / {total}", font=font("Medium", 34), fill=MUTE, anchor="ma")
+    d.text((W // 2, CAPTION_BOTTOM + 30), f"{index + 1} / {total}", font=font("Medium", 34), fill=MUTE, anchor="ma")
     img.save(out, "PNG", optimize=False)

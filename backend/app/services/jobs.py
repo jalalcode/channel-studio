@@ -2,6 +2,7 @@
 import asyncio
 import logging
 import shutil
+import time
 from pathlib import Path
 
 from sqlmodel import Session
@@ -130,7 +131,7 @@ async def _render(video_id: str) -> None:
 
     _update(video_id, job_message="يجمع الفيديو…", job_progress=0.96)
     h = script_hash(v.script, st["channel"]["name"], provider)
-    out = base / f"video_{h}.mp4"
+    out = base / f"video_{h}_{int(time.time())}.mp4"  # new URL per render, so browsers never show a cached copy
     for old in base.glob("video_*.mp4"):
         old.unlink(missing_ok=True)
     await asyncio.to_thread(render.concat_segments, segments, out)
