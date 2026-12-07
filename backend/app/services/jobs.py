@@ -68,11 +68,11 @@ async def _guard(video_id: str, coro) -> None:
 
 
 async def _ensure_voice(v: Video, lo: float, hi: float) -> tuple[list[Path], str]:
-    """Reuse the narration if the script didn't change, otherwise synthesize it."""
+    """Reuse the narration if neither the script nor the voice settings changed, otherwise synthesize it."""
     scenes = parse_script(v.script)
     if not scenes:
         raise ValueError("السكربت فاضي")
-    h = script_hash(v.script, ",".join(tts.provider_chain()))
+    h = script_hash(v.script, tts.voice_signature())
     folder = video_dir(v.id) / "audio"
     clips = [folder / f"scene_{i:02d}.mp3" for i in range(len(scenes))]
     if v.audio_hash == h and all(c.exists() for c in clips) and v.tts_provider:
