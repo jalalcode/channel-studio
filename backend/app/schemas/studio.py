@@ -8,3 +8,4 @@ class StudioPatch(BaseModel):
     agents: list[dict[str, Any]] | None = None
     cost: dict[str, Any] | None = None
     conn: dict[str, bool] | None = None
+    kinds: list[dict[str, Any]] | None = None

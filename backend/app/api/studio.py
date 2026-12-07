@@ -7,7 +7,7 @@ from sqlmodel import Session
 from app.core.db import get_session
 from app.core.responses import AppError, ok
 from app.schemas.studio import StudioPatch
-from app.services import studio, texts, videos
+from app.services import kinds, storyboard, studio, texts, videos
 
 router = APIRouter(prefix="/api/studio", tags=["studio"])
 
@@ -50,3 +50,19 @@ def download(name: str, s: Session = Depends(get_session)):
         media_type="text/markdown; charset=utf-8",
         headers={"Content-Disposition": f"attachment; filename*=UTF-8''{quote(name)}"},
     )
+
+
+@router.get("/kinds")
+def get_kinds(s: Session = Depends(get_session)):
+    """For the template editor: the user's kinds as stored, and the built-in ones in the same shape."""
+    st = studio.get_studio(s)
+    return ok({
+        "custom": st["kinds"],
+        "builtin": {k: kinds.builtin_as_custom(k) for k in kinds.KINDS},
+        "len": int(st["channel"]["len"]),
+    })
+
+
+@router.get("/icons")
+def get_icons():
+    return ok(storyboard.icons())

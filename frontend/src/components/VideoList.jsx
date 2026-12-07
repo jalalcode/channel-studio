@@ -82,7 +82,7 @@ export default function VideoList({ videos }) {
                   </span>
                   {byId[v.kind] && (
                     <span className="inline-flex items-center gap-1" style={{ color: byId[v.kind].accent }}>
-                      <KindIcon name={byId[v.kind].icon} className="size-3.5" />
+                      <KindIcon kind={byId[v.kind]} className="size-3.5" />
                       <span className="text-mute">{byId[v.kind].name}</span>
                     </span>
                   )}
