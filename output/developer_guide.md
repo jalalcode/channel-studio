@@ -36,6 +36,12 @@
    و`render_frames` يقسّم الإطارات على عدة متصفحات بالتوازي (نصف الأنوية، حتى 4)، كل واحد يمرر لقطات JPEG
    إلى ffmpeg خاص به، ثم تُدمج الأجزاء مع الصوت. يعمل في عملية فرعية (`python -m app.motion.cli`)
    لأن Playwright لا يعمل داخل حلقة uvicorn على ويندوز. إن فشل المتصفح يرجع `jobs._render` للفيديو الكلاسيكي مع رسالة.
+5. **محرر اللقطات** (`app/services/shots.py` + `frontend/src/components/ShotEditor.jsx`, `ShotPreview.jsx`): في مرحلة الرندر
+   يعدّل المستخدم القسم ونوع كل لقطة ونصوصها وكلمة بدايتها. المعاينة الحية هي القالب نفسه (`/motion/template.html`
+   في iframe، والخطوط من `/motion-fonts/`) يُستدعى فيه `setup` ثم `renderAt` في حلقة، فما يُرى هو ما سيُرسم.
+   كل تعديل يمر على `POST …/storyboard/preview` (نفس `sanitize_scene`). الحفظ يكتب `by: "manual"` ببصمة السكربت
+   وحده، فيبقى حتى يتغير السكربت، ويلغي الفيديو المولّد (والموافقة) ويرجع المرحلة 5 إلى 4.
+   التوقيت من كلمات الصوت إن وُجد صوت حالي، وإلا تقدير (`WORD_SECONDS`).
 
 ## خريطة العمل
 
@@ -99,6 +105,7 @@ npm run build                          # dist/ ، يقدّمه الـ backend ت
 | `app/services/tts.py` | `synthesize_scenes` | صوت لكل مشهد مع سلسلة بدائل | مشاهد، مجلد | مسارات mp3، المزوّد المستعمل |
 | `app/services/tts.py` | `words_from_alignment`, `estimate_words`, `load_words` | توقيت الكلمات لكل مقطع | توقيت الحروف / نص ومدة | `[{w,s,e}]` |
 | `app/services/storyboard.py` | `design`, `automatic`, `sanitize_scene` | لقطات كل مشهد (Claude أو تلقائي) | مشاهد | `[{section, beats}]` |
+| `app/services/shots.py` | `design`, `save_manual`, `timing`, `preview_story` | تخزين التصميم وتعديله يدويًا ومعاينته | فيديو، لقطات | لقطات، story |
 | `app/motion/render.py` | `build_story`, `mix_audio`, `render_frames`, `run_cli`, `available` | رسم الفيديو المتحرك | لقطات، كلمات، مدد | MP4 |
 | `app/motion/motion.js` | `setup`, `renderAt` | القالب المتحرك داخل المتصفح | story، الزمن t | DOM |
 | `app/services/frames.py` | `draw_scene` | رسم صورة 1080×1920 للمشهد | نص الشاشة والتعليق | PNG |
@@ -110,7 +117,7 @@ npm run build                          # dist/ ، يقدّمه الـ backend ت
 | `frontend/src/components/StageAction.jsx` | `StageAction` | صندوق الإجراء لكل محطة، ومنه مشغّل الفيديو | video | JSX |
 
 نقاط الـ API: `GET/PATCH /api/studio`، `GET /api/studio/texts`، `GET /api/studio/files/{CLAUDE.md|produce.md}`،
-`GET/POST /api/videos`، `PATCH/DELETE /api/videos/{id}`، و`POST /api/videos/{id}/{template|advance|back|voice|render|approve-video|schedule|reopen|restore}`،
+`GET/POST /api/videos`، `PATCH/DELETE /api/videos/{id}`، و`POST /api/videos/{id}/{template|advance|back|voice|render|approve-video|schedule|reopen|restore}`، وتصميم اللقطات: `GET/PUT /api/videos/{id}/storyboard`، `POST …/storyboard/preview` (بلا حفظ)، `POST …/storyboard/regenerate`،
 `POST /api/ai/ideas`، `POST /api/ai/videos/{id}/script`، `GET /api/meta`، `GET /api/health`.
 
 ## نقاط التدخل اليدوي
