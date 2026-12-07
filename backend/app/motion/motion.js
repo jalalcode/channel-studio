@@ -377,6 +377,9 @@ window.setup = function (s) {
     @font-face{font-family:"Readex";font-weight:500;src:url("${s.fonts.medium}")}`
   document.head.appendChild(el('style', '', css))
   const stage = $('#stage')
+  if (s.mode === 'race') {
+    return document.fonts.ready.then(() => document.fonts.load('700 40px Readex')).then(() => window.Race.setup(s)).then(() => true)
+  }
   if (s.mode === 'drama') {
     document.body.classList.add('drama', 'has-footage')
     XFADE = 0.2
@@ -404,6 +407,10 @@ window.setup = function (s) {
 }
 
 window.renderAt = function (t) {
+  if (story.mode === 'race') {
+    window.Race.pose(t)
+    return true
+  }
   if (story.mode === 'drama') {
     poseSubtitle(t)
     const pending = poseFootage(t)

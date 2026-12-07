@@ -76,11 +76,22 @@ export default function VideoDetail({ video: v, videos }) {
         readOnly={locked}
         value={script}
         onChange={(e) => setScript(e.target.value)}
-        placeholder={v.kind === 'drama' ? 'لقطة 1 [قريبة] الملك: ماذا تفعلون؟ | EN: What are you doing? | صورة: … | حركة: …' : 'مشهد 1 (0-2ث): الخطاف… | على الشاشة: كلمة'}
+        placeholder={v.kind === 'race' ? 'العنوان: …\nالبيانات:\nالاسم,2000,2001\nفرنسا,77,75' : v.kind === 'drama' ? 'لقطة 1 [قريبة] الملك: ماذا تفعلون؟ | EN: What are you doing? | صورة: … | حركة: …' : 'مشهد 1 (0-2ث): الخطاف… | على الشاشة: كلمة'}
         className={locked ? 'opacity-80' : ''}
         dir="auto"
       />
-      {v.kind === 'drama' ? (
+      {v.kind === 'race' ? (
+        <div className="note mt-1 space-y-0.5">
+          <p>أسطر الإعداد: «العنوان:»، «الوصف:»، «الوحدة:»، «المصدر:»، «الأعمدة: 12»، «الختام: جملة | جملة»، ثم «البيانات:» وتحته الجدول.</p>
+          <p>الجدول: سطر العناوين «الاسم,2000,2001,…» ثم سطر لكل عنصر. يمكنك لصقه مباشرة من Google Sheets أو Excel. أسماء الدول تأخذ علمها ولونه تلقائيًا.</p>
+          {v.race && !v.race.problems?.length && v.race.items > 0 && (
+            <p className="text-teal">{v.race.items} عنصرًا ({v.race.flags} بعلم) · {v.race.periods} فترة من {v.race.first} إلى {v.race.last}</p>
+          )}
+          {v.race?.problems?.map((p) => (
+            <p key={p} className="border-s-[3px] border-ember ps-2 text-ember">{p}</p>
+          ))}
+        </div>
+      ) : v.kind === 'drama' ? (
         <div className="note mt-1 space-y-0.5">
           <p>سطر «الأسلوب:» و«المكان:» بالإنجليزية، ثم سطر لكل شخصية: «الشخصية الاسم: وصف ثابت بالإنجليزية | صوت: رجل كبير / رجل شاب / امرأة / طفل».</p>
           <p>ثم سطر لكل لقطة: «لقطة N [واسعة/متوسطة/قريبة] المتكلم أو الراوي: الجملة | EN: الترجمة | صورة: ما يظهر | حركة: ما يتحرك | مع: من في الصورة».</p>

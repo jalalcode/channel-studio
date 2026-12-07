@@ -6,7 +6,7 @@ from sqlmodel import Session, col, select
 from app.core.responses import AppError
 from app.models import Video
 from app.models.video import PLATFORMS, STAGES
-from app.services import drama, drama_media, fal, jobs, studio, texts
+from app.services import drama, drama_media, fal, jobs, race, studio, texts
 
 
 def to_dict(v: Video) -> dict[str, Any]:
@@ -23,7 +23,15 @@ def to_dict(v: Video) -> dict[str, Any]:
         "kind": v.kind,
         "animate": v.animate,
         "drama": _drama_info(v) if v.kind == "drama" else None,
+        "race": _race_info(v) if v.kind == "race" else None,
     }
+
+
+def _race_info(v: Video) -> dict:
+    r = race.parse(v.script)
+    return {"items": len(r.items), "periods": len(r.periods), "first": r.periods[0] if r.periods else "",
+            "last": r.periods[-1] if r.periods else "", "problems": r.errors if v.script.strip() else [],
+            "flags": sum(1 for it in r.items if it.flag)}
 
 
 def _drama_info(v: Video) -> dict:
@@ -56,7 +64,7 @@ def _not_busy(v: Video) -> None:
 
 
 def create(s: Session, title: str, kind: str = "motion") -> Video:
-    return _save(s, Video(title=title.strip(), kind=kind if kind in ("motion", "drama") else "motion"))
+    return _save(s, Video(title=title.strip(), kind=kind if kind in ("motion", "drama", "race") else "motion"))
 
 
 def update(s: Session, v: Video, data: dict[str, Any]) -> Video:
@@ -104,7 +112,8 @@ def set_script(s: Session, v: Video, script: str) -> Video:
 def use_template(s: Session, v: Video) -> Video:
     if not v.script.strip():
         st = studio.get_studio(s)
-        v.script = texts.drama_template(st, v.title) if v.kind == "drama" else texts.template_script(st, v.title)
+        make = {"drama": texts.drama_template, "race": texts.race_template}.get(v.kind, texts.template_script)
+        v.script = make(st, v.title)
     v.stage = max(v.stage, 1)
     return _save(s, v)
 
@@ -116,9 +125,11 @@ def advance(s: Session, v: Video) -> Video:
         raise AppError("script_required", "اكتب السكربت أولًا")
     if st in (0, 1) and v.kind == "drama" and (probs := drama.problems(drama.parse(v.script))):
         raise AppError("drama_script", " ".join(probs))
+    if st in (0, 1) and v.kind == "race" and (errs := race.parse(v.script).errors):
+        raise AppError("race_data", " ".join(errs))
     if st == 2 and not all(v.checks):
         raise AppError("checks_required", "أكمل بنود الاعتماد الثلاثة")
-    if st == 3 and not v.audio_path:
+    if st == 3 and not v.audio_path and v.kind != "race":  # a race has music only
         raise AppError("voice_required", "ولّد الصوت أولًا")
     if st == 4:
         raise AppError("watch_required", "ولّد الفيديو وشاهده ثم وافق عليه قبل الجدولة")
@@ -140,6 +151,8 @@ def start_job(s: Session, v: Video, kind: str) -> Video:
         raise AppError("not_approved", "اعتمد السكربت أولًا")
     if not v.script.strip():
         raise AppError("script_required", "السكربت فاضي")
+    if kind == "voice" and v.kind == "race":
+        raise AppError("no_voice", "سباق الأعمدة بلا تعليق صوتي، فيه موسيقى فقط")
     if kind == "render":
         # regenerating from the schedule step takes the video back to review
         v.stage = 4

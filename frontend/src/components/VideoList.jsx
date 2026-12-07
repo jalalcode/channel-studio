@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Sparkles, Clapperboard, Crown } from 'lucide-react'
+import { Sparkles, Clapperboard, Crown, ChartBarBig } from 'lucide-react'
 import { STATIONS, STAGE_NAMES, STAGE_COLOR } from '../lib/stages'
 import { useAiIdeas, useCreateVideo, useMeta } from '../hooks/useApi'
 import { useUi } from '../store/ui'
@@ -26,6 +26,7 @@ export default function VideoList({ videos }) {
         {[
           ['motion', 'موشن غرافيك', Clapperboard],
           ['drama', 'دراما تاريخية', Crown],
+          ['race', 'سباق بيانات', ChartBarBig],
         ].map(([k, label, Icon]) => (
           <button
             key={k}
@@ -43,7 +44,7 @@ export default function VideoList({ videos }) {
         <input
           value={title}
           onChange={(e) => setTitle(e.target.value)}
-          placeholder={kind === 'drama' ? 'قصة تاريخية… مثلًا: يوم فتح الأندلس' : 'فكرة فيديو جديدة…'}
+          placeholder={{ drama: 'قصة تاريخية… مثلًا: يوم فتح الأندلس', race: 'موضوع البيانات… مثلًا: أكبر اقتصادات العالم' }[kind] || 'فكرة فيديو جديدة…'}
           aria-label="فكرة فيديو جديدة"
           autoComplete="off"
           className="flex-[1_1_180px]"
@@ -81,6 +82,7 @@ export default function VideoList({ videos }) {
             >
               <span className="flex items-center gap-2 font-semibold">
                 {v.kind === 'drama' && <Crown className="size-4 flex-none text-amber" aria-label="دراما" />}
+                {v.kind === 'race' && <ChartBarBig className="size-4 flex-none text-teal" aria-label="سباق بيانات" />}
                 {v.title}
               </span>
               <span className="grid grid-cols-6 gap-[3px]">

@@ -30,6 +30,7 @@ export default function StageAction({ video: v }) {
   const run = (action, extra) => act.mutate({ id: v.id, action, ...extra })
   const busy = act.isPending || running
   const drama = v.kind === 'drama'
+  const race = v.kind === 'race'
 
   switch (v.stage) {
     case 0:
@@ -37,7 +38,9 @@ export default function StageAction({ video: v }) {
         <Box
           title="الفكرة جاهزة؟ خلّ الكاتب يشتغل"
           text={
-            drama
+            race
+              ? 'الصق بياناتك (من Sheets أو Excel أو CSV) أو ابدأ من قالب. يجهّز Claude مسودة أرقام، لكن تحقق منها من المصدر قبل النشر.'
+              : drama
               ? `يكتب الكاتب دراما ${studio?.channel.len ?? 45} ثانية: شخصيات بوصف ثابت، وحوار، ووصف صورة وحركة لكل لقطة.`
               : `وكيل الكاتب يكتب سكربت ${studio?.channel.len ?? 45} ثانية حسب CLAUDE.md.`
           }
@@ -45,7 +48,7 @@ export default function StageAction({ video: v }) {
           <div className="flex flex-wrap gap-2">
             {ai && (
               <button className="btn btn-pri" disabled={write.isPending} onClick={() => write.mutate(v.id)}>
-                <Sparkles className="size-4" /> {write.isPending ? 'الكاتب يكتب…' : 'اكتب السكربت مع Claude'}
+                <Sparkles className="size-4" /> {write.isPending ? 'الكاتب يكتب…' : race ? 'جهّز مسودة البيانات مع Claude' : 'اكتب السكربت مع Claude'}
               </button>
             )}
             <button className={`btn ${ai ? '' : 'btn-pri'}`} onClick={() => run('template', { toast: false })}>ابدأ من قالب</button>
@@ -90,6 +93,12 @@ export default function StageAction({ video: v }) {
         </Box>
       )
     case 3:
+      if (race)
+        return (
+          <Box title="بلا تعليق صوتي" text="سباق الأعمدة فيه موسيقى فقط (من backend/assets/music/race أو موسيقى مولّدة).">
+            <button className="btn btn-pri" disabled={busy} onClick={() => run('advance')}>انتقل للرندر</button>
+          </Box>
+        )
       return (
         <Box title="الصوت" text="ولّد التعليق الصوتي واسمعه لتتأكد من الإيقاع قبل الرندر.">
           <div className="flex flex-wrap gap-2">

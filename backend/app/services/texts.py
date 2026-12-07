@@ -103,3 +103,31 @@ def drama_template(studio: dict[str, Any], title: str) -> str:
         "لقطة 4 [متوسطة] الملك: أغلقوا الأبواب | EN: Close the gates | صورة: the king turning away from the balcony, his robe flowing | حركة: the king turns and walks away\n"
         "لقطة 5 [واسعة] الراوي: وكانت تلك بداية الحكاية | EN: And that was where the story began | صورة: the young man standing alone in the empty arena at sunset | حركة: slow pull back"
     )
+
+
+def race_template(studio: dict[str, Any], title: str) -> str:
+    """Sample data to start from (clearly marked: replace it with real figures and their source)."""
+    return (
+        f"العنوان: {title}\n"
+        "الوصف: مثال بأرقام تجريبية\n"
+        "الوحدة: مليون زائر\n"
+        "المصدر: أرقام تجريبية، استبدلها ببيانات حقيقية ومصدرها\n"
+        "الأعمدة: 10\n"
+        "الختام: هل بلدك هنا؟ | أخبرني ماذا تريد أن ترى بعد | شارك وعلّق لدعمي\n"
+        "البيانات:\n"
+        "الاسم,2000,2005,2010,2015,2020\n"
+        "فرنسا,77,75,77,84,40\n"
+        "إسبانيا,46,55,52,68,19\n"
+        "الولايات المتحدة,51,49,60,77,19\n"
+        "الصين,31,47,56,57,8\n"
+        "إيطاليا,41,36,43,51,25\n"
+        "تركيا,10,20,31,39,16\n"
+        "المكسيك,21,22,23,32,24\n"
+        "ألمانيا,19,21,27,35,12\n"
+        "المملكة المتحدة,23,28,28,34,11\n"
+        "تايلاند,10,12,16,30,7\n"
+        "المغرب,4,6,9,10,3\n"
+        "مصر,5,8,14,9,4\n"
+        "الإمارات,4,8,10,14,7\n"
+        "السعودية,7,9,11,18,4\n"
+    )

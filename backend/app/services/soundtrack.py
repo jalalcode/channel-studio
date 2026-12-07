@@ -117,7 +117,7 @@ def sfx_track(times: list[float], duration: float, out: Path) -> None:
 
 
 def mix(narration: Path, duration: float, shot_starts: list[float], seed: str, out: Path,
-        mood: str = "") -> list[str]:
+        mood: str = "", volume: float | None = None) -> list[str]:
     """narration + ducked music + whooshes -> out (wav). Returns what was added, e.g. ["music", "sfx"].
     mood "drama": music from assets/music/drama (or a darker generated loop); pass no shot_starts for no whooshes."""
     s = get_settings()
@@ -137,7 +137,7 @@ def mix(narration: Path, duration: float, shot_starts: list[float], seed: str, o
         args += ["-stream_loop", "-1", "-i", str(music)]
         fade_out = max(0.0, duration - 1.6)
         parts.append(
-            f"[{idx}:a]{fmt},atrim=0:{duration:.3f},asetpts=PTS-STARTPTS,volume={s.music_volume},"
+            f"[{idx}:a]{fmt},atrim=0:{duration:.3f},asetpts=PTS-STARTPTS,volume={s.music_volume if volume is None else volume},"
             f"afade=t=in:d=0.8,afade=t=out:st={fade_out:.3f}:d=1.6[bed]")
         parts.append("[bed][key]sidechaincompress=threshold=0.03:ratio=6:attack=15:release=450:makeup=1[music]")
         mixed.append("[music]")

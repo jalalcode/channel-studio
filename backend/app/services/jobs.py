@@ -11,7 +11,7 @@ from sqlmodel import Session
 from app.core.config import get_settings
 from app.core.db import engine
 from app.models import Video
-from app.services import broll, drama, drama_media, media_tools, render, soundtrack, storyboard, studio, texts, tts
+from app.services import broll, drama, drama_media, media_tools, race, render, soundtrack, storyboard, studio, texts, tts
 from app.services.script_parser import parse_script, script_hash
 
 log = logging.getLogger(__name__)
@@ -241,8 +241,50 @@ async def _render_drama(video_id: str, v: Video, st: dict, d, clips: list[Path],
         shutil.rmtree(folder / "frames", ignore_errors=True)
 
 
+async def _render_race(video_id: str, v: Video, st: dict) -> None:
+    """Bar chart race: the data animated in Chromium, with music (no narration)."""
+    from app.motion import render as motion
+
+    r = race.parse(v.script)
+    if r.errors:
+        raise ValueError(" ".join(r.errors))
+    s = get_settings()
+    base = video_dir(v.id)
+    base.mkdir(parents=True, exist_ok=True)
+    fonts = {"bold": (s.fonts_dir / "ReadexPro-Bold.ttf").resolve().as_uri(),
+             "medium": (s.fonts_dir / "ReadexPro-Medium.ttf").resolve().as_uri()}
+    story = race.story(r, float(st["channel"].get("len") or 45), s.accent_color, fonts, st["channel"].get("name", ""))
+    story_path = base / "story.json"
+    story_path.write_text(json.dumps(story, ensure_ascii=False), encoding="utf-8")
+    silence, music = base / "silence.mp3", base / "soundtrack.wav"
+    _update(video_id, job_message="يجهّز الموسيقى…", job_progress=0.05)
+    await asyncio.to_thread(media_tools.silence, silence, story["duration"])
+    await asyncio.to_thread(soundtrack.mix, silence, story["duration"], [], v.id, music, "race", 1.0)
+    h = script_hash(v.script, st["channel"]["name"], "race")
+    out = base / f"video_{h}_{int(time.time())}.mp4"
+    for old in base.glob("video_*.mp4"):
+        old.unlink(missing_ok=True)
+    total = round(story["duration"] * motion.FPS)
+
+    def on_progress(p: float) -> None:
+        _update(video_id, job_message=f"يرسم الإطار {round(p * total)} من {total}…", job_progress=0.1 + 0.88 * p)
+
+    try:
+        await asyncio.to_thread(motion.run_cli, story_path, music, out, on_progress)
+    finally:
+        silence.unlink(missing_ok=True)
+        music.unlink(missing_ok=True)
+    dur = await asyncio.to_thread(media_tools.duration, out)
+    note = "تحقق من الأرقام ومصدرها قبل النشر." if "تجريبية" in r.source or not r.source else None
+    _update(video_id, video_path=rel(out), video_hash=h, video_duration=round(dur, 2), video_approved=False,
+            job_status="done", job_progress=1.0, job_message=note)
+
+
 async def _render(video_id: str) -> None:
     v, st = _load(video_id)
+    if v.kind == "race":
+        await _render_race(video_id, v, st)
+        return
     scenes, _, parsed = _scenes(v)
     base = video_dir(v.id)
 

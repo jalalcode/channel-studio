@@ -66,6 +66,16 @@
 - **قاعدة البيانات**: عمودا `kind` و`animate` جديدان؛ `db._add_missing_columns` يضيفهما لقاعدة موجودة (لأن `create_all` لا يعدّل الجداول).
   تغيير `animate` يلغي الفيديو فقط (الصوت يبقى).
 
+### سباق الأعمدة (`Video.kind == "race"`)
+- **البيانات** (`app/services/race.py`): `parse` يقرأ أسطر الإعداد (في أي مكان) ثم جدول CSV/TSV/«;»، عريض أو طويل
+  (يُحوَّل)، مع أرقام عربية وفواصل آلاف، و`_fill` يكمل الفجوات. `errors` يمنع `advance` من مرحلة السكربت.
+- **الأعلام**: `app/motion/flags/*.svg` (flag-icons، MIT) و`flags.json` (لون كل علم الغالب + أسماء الدول بالعربية
+  والإنجليزية والفرنسية من CLDR + أسماء شائعة). يُعاد بناؤها بـ `uv run --with babel python scripts/build_flags.py <node_modules/flag-icons>`.
+- **الرسم** (`app/motion/race.js`، `mode: "race"`): القيم خطية بين الفترات، والترتيب يُنعَّم بمتوسط الرتبة في آخر 0.3ث
+  (فالتجاوز ينزلق) وكذلك حد المحور. الألوان الداكنة جدًا تُفتّح. `race.story` يحدد المدة (`INTRO` + فترات + `OUTRO`).
+- **بلا صوت**: مرحلة الصوت تُتجاوز (`advance` لا يطلب صوتًا، و`voice` يُرفض بـ `no_voice`)، و`jobs._render_race`
+  يصنع موسيقى بطول الفيديو (`soundtrack.mix(mood="race", volume=1.0)` على صمت).
+
 ## خريطة العمل
 
 ```mermaid
@@ -134,6 +144,8 @@ npm run build                          # dist/ ، يقدّمه الـ backend ت
 | `app/services/tts.py` | `synthesize_scenes` | صوت لكل مشهد مع سلسلة بدائل | مشاهد، مجلد | مسارات mp3، المزوّد المستعمل |
 | `app/services/tts.py` | `words_from_alignment`, `estimate_words`, `load_words` | توقيت الكلمات لكل مقطع | توقيت الحروف / نص ومدة | `[{w,s,e}]` |
 | `app/services/storyboard.py` | `design`, `automatic`, `sanitize_scene` | لقطات كل مشهد (Claude أو تلقائي) | مشاهد | `[{section, beats}]` |
+| `app/services/race.py` | `parse`, `story`, `seconds_per_period`, `flag_for` | بيانات سباق الأعمدة | نص | `Race` / story |
+| `app/motion/race.js` | `Race.setup`, `Race.pose` | رسم السباق داخل المتصفح | story، الزمن t | DOM |
 | `app/services/drama.py` | `parse`, `problems`, `cast_voices`, `shot_prompt` | صيغة سكربت الدراما والأصوات والبرومتات | نص | `Drama` |
 | `app/services/drama_media.py` | `make`, `estimate` | صور الشخصيات واللقطات ومقاطعها مع الحفظ | Drama، مدد، animate | خلفيات للقالب |
 | `app/services/fal.py` | `run`, `image`, `video`, `placeholder_image` | عميل طابور fal.ai | برومت، مراجع | ملف |

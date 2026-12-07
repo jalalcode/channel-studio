@@ -3,7 +3,7 @@ from pydantic import BaseModel, Field
 
 class VideoCreate(BaseModel):
     title: str = Field(min_length=1, max_length=200)
-    kind: str = Field(default="motion", pattern=r"^(motion|drama)$")
+    kind: str = Field(default="motion", pattern=r"^(motion|drama|race)$")
 
 
 class VideoUpdate(BaseModel):

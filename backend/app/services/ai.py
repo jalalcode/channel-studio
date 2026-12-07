@@ -105,6 +105,27 @@ async def drama_script(rules: str, title: str, seconds: int) -> str:
     return text.replace("```", "").strip()
 
 
+async def race_data(rules: str, title: str) -> str:
+    """A first draft of the data for a bar chart race. The user must check it against the source."""
+    text = await _ask(
+        "أنت محرر بيانات لقناة فيديوهات «سباق الأعمدة» (bar chart race).\n"
+        f"قواعد القناة (CLAUDE.md):\n{rules}\n\n"
+        f"جهّز بيانات فيديو عن: «{title}».\n"
+        "الصيغة بالضبط:\n"
+        "العنوان: <عنوان قصير جذاب>\nالوصف: <ما الذي تقيسه الأرقام>\nالوحدة: <وحدة القياس>\n"
+        "المصدر: <اسم الجهة الناشرة للأرقام وسنة النشر>\nالأعمدة: <10 إلى 15>\n"
+        "الختام: <3 جمل قصيرة تدعو للتفاعل مفصولة بـ |>\nالبيانات:\n"
+        "الاسم,<سنة>,<سنة>,...\n<اسم العنصر>,<رقم>,<رقم>,...\n\n"
+        "قواعد: 12 إلى 20 عنصرًا، و6 إلى 20 فترة متتالية. الأرقام بلا فواصل ولا وحدات. أسماء الدول بالعربية المعروفة. "
+        "استعمل فقط أرقامًا منشورة تعرفها من مصدر موثوق (البنك الدولي، الأمم المتحدة، Our World in Data…)، واذكر المصدر. "
+        "إن لم تعرف رقمًا فاترك خانته فارغة ولا تخترعه. أعد النص فقط بلا شرح ولا Markdown.",
+        6000,
+    )
+    if not text:
+        raise AppError("ai_empty", "ما قدر المحرر يكمل الآن", 502)
+    return text.replace("```", "").strip()
+
+
 async def storyboard(rules: str, narrations: list[str], icons: list[str], schema: dict) -> list[dict]:
     """Claude splits each scene into beats (the app sanitizes whatever comes back)."""
     blocks = []

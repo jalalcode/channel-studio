@@ -133,3 +133,40 @@ body.drama #subtitle { display: flex; flex-direction: column; align-items: cente
 #subtitle .ar .on { color: var(--accent); }
 body.drama #watermark { display: block; position: absolute; left: 0; right: 0; top: 1520px; text-align: center;
   font-weight: 700; font-size: 52px; color: rgba(255,255,255,0.16); letter-spacing: 1px; }
+
+/* ---------- bar chart race ---------- */
+#race { display: none; }
+body.race #bg, body.race #footage, body.race #shade, body.race #camera, body.race #chip,
+body.race #caption, body.race #subtitle, body.race #vignette { display: none; }
+body.race #frame { background: radial-gradient(ellipse at 50% 40%, #16205a 0%, #0b1238 55%, #070b24 100%); }
+body.race #race { display: block; position: absolute; inset: 0; }
+.r-title { position: absolute; top: 150px; left: 60px; right: 60px; text-align: center; font-weight: 700;
+  font-size: 78px; line-height: 1.2; color: #fff; text-wrap: balance; }
+.r-sub { position: absolute; top: 380px; left: 60px; right: 60px; text-align: center; font-weight: 700;
+  font-size: 44px; color: var(--accent); }
+.r-chart { position: absolute; top: 470px; left: 40px; right: 40px; height: 1030px; }
+.r-row { position: absolute; left: 0; right: 0; top: 0; display: flex; align-items: center; gap: 18px; direction: ltr; }
+.r-name { flex: none; width: 320px; text-align: right; font-weight: 500; font-size: calc(var(--h) * 0.36); color: #eef1ff;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.r-track { flex: 1; display: flex; align-items: center; gap: 14px; height: 100%; padding-inline-end: 230px; }
+.r-bar { position: relative; height: 84%; min-width: 4px; border-radius: 4px; flex: none; }
+.r-flag { position: absolute; top: 50%; right: 6px; width: calc(var(--h) * 0.74); height: calc(var(--h) * 0.74);
+  transform: translateY(-50%); border-radius: 50%; object-fit: cover; box-shadow: 0 0 0 3px rgba(255,255,255,0.9); }
+.r-val { flex: none; font-weight: 500; font-size: calc(var(--h) * 0.38); color: #fff; font-variant-numeric: tabular-nums;
+  margin-inline-end: -230px; }
+.r-counter { position: absolute; left: 720px; top: 1000px; width: 300px; height: 300px; display: grid; place-items: center; }
+.r-counter svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
+.r-ring-bg { fill: none; stroke: rgba(255,255,255,0.12); stroke-width: 14; }
+.r-ring { fill: none; stroke: #fff; stroke-width: 14; stroke-linecap: round; }
+.r-period { font-weight: 700; font-size: 92px; color: #fff; direction: ltr; }
+.r-unit { position: absolute; left: 680px; width: 380px; top: 1315px; text-align: center; font-weight: 700;
+  font-size: 38px; color: #dfe4ff; }
+.r-outro { position: absolute; left: 60px; right: 60px; top: 1600px; text-align: center; font-weight: 700;
+  font-size: 66px; line-height: 1.25; color: #fff; }
+.r-source { position: absolute; left: 60px; right: 60px; top: 1820px; text-align: center; font-size: 30px; color: rgba(255,255,255,0.5); }
+/* Arabic names: bars grow from the right, the counter moves to the left */
+body.race-rtl .r-row { direction: rtl; }
+body.race-rtl .r-name { text-align: left; }
+body.race-rtl .r-flag { right: auto; left: 6px; }
+body.race-rtl .r-counter { left: 60px; }
+body.race-rtl .r-unit { left: 20px; }
