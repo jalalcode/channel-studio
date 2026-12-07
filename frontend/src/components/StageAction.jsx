@@ -1,10 +1,11 @@
 import { useState } from 'react'
-import { Play, RefreshCw, Download, Clapperboard, Sparkles } from 'lucide-react'
+import { Play, RefreshCw, Download, Clapperboard, Sparkles, LayoutTemplate } from 'lucide-react'
 import { mediaUrl } from '../api/client'
 import { useAiScript, useMeta, useStudio, useVideoAction } from '../hooks/useApi'
 import { PLATFORMS, today } from '../lib/stages'
 import { copyText } from '../lib/copy'
 import JobProgress from './JobProgress'
+import ShotEditor from './ShotEditor'
 import VideoPlayer from './VideoPlayer'
 
 const CHECKS = ['الفكرة تعجب جمهوري فعلًا', 'الخطاف يمسك من أول ثانيتين', 'اللهجة والممنوعات مطبّقة']
@@ -25,6 +26,8 @@ export default function StageAction({ video: v }) {
   const { data: meta } = useMeta()
   const { data: studio } = useStudio()
   const [date, setDate] = useState(v.date || today())
+  const [shots, setShots] = useState(false)
+  const motion = meta?.video_style === 'motion'
   const ai = meta?.ai_enabled
   const running = v.job.status === 'running'
   const run = (action, extra) => act.mutate({ id: v.id, action, ...extra })
@@ -113,6 +116,11 @@ export default function StageAction({ video: v }) {
               {v.video_url ? <RefreshCw className="size-4" /> : <Clapperboard className="size-4" />}
               {v.video_url ? 'أعد توليد الفيديو' : 'ولّد الفيديو'}
             </button>
+            {motion && (
+              <button className={`btn ${shots ? 'border-ember' : ''}`} disabled={running} onClick={() => setShots((x) => !x)} aria-expanded={shots}>
+                <LayoutTemplate className="size-4" /> {shots ? 'أخفِ تصميم اللقطات' : 'صمّم اللقطات'}
+              </button>
+            )}
             {v.video_url && !running && (
               <>
                 <button className="btn btn-pri" disabled={busy} onClick={() => run('approve-video')}>شاهدته، وافق وانتقل للجدولة</button>
@@ -123,6 +131,7 @@ export default function StageAction({ video: v }) {
             )}
           </div>
           <JobProgress job={v.job} />
+          {motion && shots && !running && <ShotEditor video={v} />}
           <button
             className="btn mt-3 min-h-9 border-0 bg-transparent px-0 text-sm text-mute"
             onClick={() => copyText(`/produce ${v.title}\n\nالسكربت المعتمد:\n${v.script}\n\nالصوت جاهز، كمّل من مرحلة الرندر.`)}

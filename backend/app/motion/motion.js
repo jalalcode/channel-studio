@@ -272,8 +272,14 @@ window.setup = function (s) {
   document.documentElement.style.setProperty('--accent', s.accent)
   const css = `@font-face{font-family:"Readex";font-weight:700;src:url("${s.fonts.bold}")}
     @font-face{font-family:"Readex";font-weight:500;src:url("${s.fonts.medium}")}`
-  document.head.appendChild(el('style', '', css))
+  // setup may run again (the editor's live preview): replace what the last call built
+  document.getElementById('fonts-css')?.remove()
+  const style = el('style', '', css)
+  style.id = 'fonts-css'
+  document.head.appendChild(style)
   const stage = $('#stage')
+  stage.innerHTML = ''
+  $('#caption').dataset.key = ''
   // a section keeps its number and start time across consecutive scenes
   let no = 0
   let prev = null

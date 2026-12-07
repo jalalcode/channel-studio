@@ -169,3 +169,78 @@ def soft_delete(s: Session, v: Video) -> Video:
 def restore(s: Session, v: Video) -> Video:
     v.deleted = False
     return _save(s, v)
+
+
+def _scenes_or_fail(v: Video):
+    from app.services.script_parser import parse_script
+
+    if v.stage < 3:
+        raise AppError("not_approved", "اعتمد السكربت أولًا")
+    scenes = parse_script(v.script)
+    if not scenes:
+        raise AppError("script_required", "السكربت فاضي")
+    return scenes
+
+
+async def storyboard(s: Session, v: Video, fresh: bool = False) -> dict[str, Any]:
+    """The shot design with what the editor needs: narration words, timings and a preview story."""
+    from app.services import shots
+    from app.services import storyboard as sb
+
+    scenes = _scenes_or_fail(v)
+    if fresh:
+        _not_busy(v)
+    designs, by = await shots.design(v, studio.get_studio(s), scenes, fresh=fresh)
+    if fresh:
+        _video_outdated(s, v)
+    return _storyboard_dict(v, scenes, designs, by, sb)
+
+
+def _storyboard_dict(v: Video, scenes, designs, by, sb) -> dict[str, Any]:
+    from app.services import shots
+
+    words, durations, from_audio = shots.timing(v, scenes)
+    return {
+        "by": by,
+        "timing": "audio" if from_audio else "estimate",
+        "types": list(sb.TYPES),
+        "icons": sorted(sb.icons()),
+        "scenes": [{"narration": sc.narration, "onscreen": sc.onscreen, "words": sc.narration.split(), **d}
+                   for sc, d in zip(scenes, designs)],
+        "story": shots.preview_story(designs, words, durations),
+    }
+
+
+def _video_outdated(s: Session, v: Video) -> None:
+    """A new design means the rendered video no longer matches it."""
+    if not v.video_path:
+        return
+    jobs.remove_video_files(v.id)
+    v.video_path = v.video_hash = v.video_duration = None
+    v.video_approved = False
+    if v.job_status in ("done", "error"):
+        v.job_status, v.job_message, v.job_progress = "idle", None, 0.0
+    if v.stage >= 5:
+        v.stage = 4
+    _save(s, v)
+
+
+def save_storyboard(s: Session, v: Video, raw: list) -> dict[str, Any]:
+    from app.services import shots
+    from app.services import storyboard as sb
+
+    _not_busy(v)
+    scenes = _scenes_or_fail(v)
+    designs = shots.save_manual(v, raw)
+    _video_outdated(s, v)
+    return _storyboard_dict(v, scenes, designs, "manual", sb)
+
+
+def preview_storyboard(v: Video, raw: list) -> dict[str, Any]:
+    """Unsaved edits -> a preview story (sanitized exactly as a save would)."""
+    from app.services import shots
+
+    scenes = _scenes_or_fail(v)
+    designs = shots.sanitize_all(v, raw)
+    words, durations, _ = shots.timing(v, scenes)
+    return {"scenes": designs, "story": shots.preview_story(designs, words, durations)}

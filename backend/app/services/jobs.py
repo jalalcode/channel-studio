@@ -11,7 +11,7 @@ from sqlmodel import Session
 from app.core.config import get_settings
 from app.core.db import engine
 from app.models import Video
-from app.services import media_tools, render, storyboard, studio, texts, tts
+from app.services import media_tools, render, shots, studio, tts
 from app.services.script_parser import parse_script, script_hash
 
 log = logging.getLogger(__name__)
@@ -104,23 +104,6 @@ async def _voice(video_id: str) -> None:
     _update(video_id, job_status="done", job_progress=1.0, job_message=_voice_note(provider))
 
 
-async def _design(v: Video, st: dict, scenes) -> tuple[list[dict], str]:
-    """Scene designs, cached next to the media until the script (or the AI setting) changes."""
-    use_ai = get_settings().ai_on
-    h = script_hash(v.script, "ai" if use_ai else "auto", storyboard.VERSION)
-    path = video_dir(v.id) / "storyboard.json"
-    try:
-        cached = json.loads(path.read_text(encoding="utf-8"))
-        if cached.get("hash") == h and len(cached.get("scenes", [])) == len(scenes):
-            return cached["scenes"], cached.get("by", "auto")
-    except (OSError, ValueError):
-        pass
-    designs, by = await storyboard.design(scenes, texts.claude_md(st), use_ai)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps({"hash": h, "by": by, "scenes": designs}, ensure_ascii=False), encoding="utf-8")
-    return designs, by
-
-
 async def _render_motion(video_id: str, v: Video, st: dict, scenes, clips: list[Path], durations: list[float],
                          out: Path) -> str:
     """Animated video. Returns how the scenes were designed ("claude" | "auto")."""
@@ -128,7 +111,7 @@ async def _render_motion(video_id: str, v: Video, st: dict, scenes, clips: list[
 
     base = video_dir(v.id)
     _update(video_id, job_message="يصمم المشاهد…", job_progress=0.36)
-    designs, by = await _design(v, st, scenes)
+    designs, by = await shots.design(v, st, scenes)
     words = [tts.load_words(c, sc.narration, d - 0.4) for c, sc, d in zip(clips, scenes, durations)]
     story = motion.build_story(designs, words, durations, get_settings().accent_color)
     story_path = base / "story.json"
@@ -222,3 +205,8 @@ def reset_interrupted() -> None:
 
 def remove_media(video_id: str) -> None:
     shutil.rmtree(video_dir(video_id), ignore_errors=True)
+
+
+def remove_video_files(video_id: str) -> None:
+    for old in video_dir(video_id).glob("video_*.mp4"):
+        old.unlink(missing_ok=True)

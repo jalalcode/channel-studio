@@ -40,6 +40,18 @@ for r in (health.router, studio.router, videos.router, ai.router):
 
 settings.media_dir.mkdir(parents=True, exist_ok=True)
 app.mount("/media", StaticFiles(directory=settings.media_dir), name="media")
+# the motion template and its fonts, for the live shot preview in the editor
+MOTION_DIR = Path(__file__).resolve().parent / "app" / "motion"
+
+
+@app.get("/motion/{name}", include_in_schema=False)
+def motion_file(name: str):
+    if name not in ("template.html", "motion.css", "motion.js"):
+        return JSONResponse(status_code=404, content={"success": False, "data": None, "error": "not_found", "message": "غير موجود"})
+    return FileResponse(MOTION_DIR / name, headers={"Cache-Control": "no-cache"})
+
+
+app.mount("/motion-fonts", StaticFiles(directory=settings.fonts_dir), name="motion-fonts")
 
 # Serve the built React app (frontend/dist) when present, so one command runs everything.
 if FRONTEND_DIST.exists():
@@ -47,7 +59,7 @@ if FRONTEND_DIST.exists():
 
     @app.get("/{path:path}", include_in_schema=False)
     def spa(path: str):
-        if path.startswith(("api/", "media/")):
+        if path.startswith(("api/", "media/", "motion")):
             return JSONResponse(status_code=404, content={"success": False, "data": None, "error": "not_found", "message": "غير موجود"})
         f = FRONTEND_DIST / path
         return FileResponse(f if path and f.is_file() else FRONTEND_DIST / "index.html")

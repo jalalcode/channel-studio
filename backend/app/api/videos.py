@@ -3,7 +3,7 @@ from sqlmodel import Session
 
 from app.core.db import get_session
 from app.core.responses import ok
-from app.schemas.video import ScheduleIn, VideoCreate, VideoUpdate
+from app.schemas.video import ScheduleIn, StoryboardIn, VideoCreate, VideoUpdate
 from app.services import videos as svc
 
 router = APIRouter(prefix="/api/videos", tags=["videos"])
@@ -79,3 +79,23 @@ def schedule(video_id: str, body: ScheduleIn, s: Session = Depends(get_session))
 @router.post("/{video_id}/reopen")
 def reopen(video_id: str, s: Session = Depends(get_session)):
     return ok(svc.to_dict(svc.reopen(s, svc.get(s, video_id))))
+
+
+@router.get("/{video_id}/storyboard")
+async def get_storyboard(video_id: str, s: Session = Depends(get_session)):
+    return ok(await svc.storyboard(s, svc.get(s, video_id)))
+
+
+@router.put("/{video_id}/storyboard")
+def put_storyboard(video_id: str, body: StoryboardIn, s: Session = Depends(get_session)):
+    return ok(svc.save_storyboard(s, svc.get(s, video_id), body.scenes), "حُفظ تصميم اللقطات")
+
+
+@router.post("/{video_id}/storyboard/regenerate")
+async def regenerate_storyboard(video_id: str, s: Session = Depends(get_session)):
+    return ok(await svc.storyboard(s, svc.get(s, video_id), fresh=True), "أُعيد تصميم اللقطات")
+
+
+@router.post("/{video_id}/storyboard/preview")
+def preview_storyboard(video_id: str, body: StoryboardIn, s: Session = Depends(get_session)):
+    return ok(svc.preview_storyboard(svc.get(s, video_id), body.scenes))

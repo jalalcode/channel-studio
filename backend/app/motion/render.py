@@ -33,16 +33,16 @@ def build_story(designs: list[dict], words: list[list[dict]], durations: list[fl
         abs_words = [{"w": w["w"], "s": round(t + w["s"], 3), "e": round(t + w["e"], 3)} for w in ws]
         captions.append({"start": round(t, 3), "end": round(t + d, 3), "words": abs_words})
         starts = []
-        for b in design["beats"]:
+        for j, b in enumerate(design["beats"]):
             at = t if not starts else (abs_words[b["word"]]["s"] if b["word"] < len(abs_words) else None)
             if at is None or (starts and at - starts[-1][0] < MIN_SHOT) or at > t + d - MIN_SHOT / 2:
                 continue
-            starts.append((at, b))
-        for k, (at, b) in enumerate(starts):
+            starts.append((at, j, b))
+        for k, (at, j, b) in enumerate(starts):
             end = starts[k + 1][0] if k + 1 < len(starts) else t + d
             visual = {key: val for key, val in b.items() if key != "word"}
             shots.append({"start": round(at, 3), "end": round(end, 3), "section": design["section"],
-                          "design": visual})
+                          "scene": len(captions) - 1, "beat": j, "design": visual})
         t += d
     return {
         "accent": accent,
