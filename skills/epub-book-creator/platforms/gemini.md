@@ -16,8 +16,8 @@ mkdir -p .gemini/skills && cp -r epub-book-creator .gemini/skills/
 Start `gemini` in a folder where the books should be saved and type `اكتب كتاب: العنوان`. Use
 `/skills` to check that `epub-book-creator` is listed (in some versions skills must first be
 enabled in settings; see the Gemini CLI documentation on Agent Skills). Requirements on the
-computer: Python 3; optional `pip install pillow` (JPG covers, PNG charts) and
-`pip install epubcheck` + Java (official validation).
+computer: Python 3; optional `pip install pillow` (JPG covers, PNG charts),
+`pip install epubcheck` + Java (official validation) and `pip install weasyprint pypdf` (paperback PDFs).
 
 ## 2. Gemini app: a Gem (plans and writes; you build with one command)
 
@@ -58,3 +58,17 @@ for f in glob.glob('*.epub') + ['cover.jpg']:
 
 The build draws a cover for the niche in the front matter (`niche:`), unless you upload your own
 `cover.jpg`.
+
+**Paperback PDFs for KDP in Colab** (after the cell above, in a second cell; add `trim`, `paper`
+and `back_cover` to the front matter of `book.md` first):
+
+```python
+import subprocess, glob
+subprocess.run(['pip', 'install', '-q', 'weasyprint', 'pypdf'])
+print(subprocess.run(['python', 'epub-book-creator/scripts/build_print_pdf.py', 'book.md'], capture_output=True, text=True).stdout)
+for f in glob.glob('print/*.pdf') + glob.glob('print/*.png') + ['print/print-specs.md']:
+    files.download(f)
+```
+
+The same command works on a computer with WeasyPrint installed (on Windows, `weasyprint.exe` from
+the WeasyPrint releases on GitHub). Details: `references/print-kdp.md`.

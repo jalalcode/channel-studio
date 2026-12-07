@@ -214,9 +214,70 @@ def luminance(h: str) -> float:
     return 0.2126 * r + 0.7152 * g + 0.0722 * b
 
 
+class ScaledDraw:
+    """ImageDraw that takes logical cover coordinates (1600 px wide) and draws `s` times larger.
+
+    Text is measured with logical-size fonts (so layouts stay the same at any resolution) and
+    drawn with the same face at s times the size."""
+
+    def __init__(self, draw, s: float = 1.0):
+        self._d, self.s = draw, s
+
+    def _p(self, v):
+        if isinstance(v, (int, float)):
+            return v * self.s
+        if isinstance(v, (list, tuple)):
+            return type(v)(self._p(x) for x in v)
+        return v
+
+    def _kw(self, kw):
+        if kw.get("width"):
+            kw["width"] = max(1, round(kw["width"] * self.s))
+        if kw.get("stroke_width"):
+            kw["stroke_width"] = max(1, round(kw["stroke_width"] * self.s))
+        return kw
+
+    def line(self, xy, **kw):
+        self._d.line(self._p(xy), **self._kw(kw))
+
+    def rectangle(self, xy, **kw):
+        self._d.rectangle(self._p(xy), **self._kw(kw))
+
+    def rounded_rectangle(self, xy, radius=0, **kw):
+        self._d.rounded_rectangle(self._p(xy), radius * self.s, **self._kw(kw))
+
+    def ellipse(self, xy, **kw):
+        self._d.ellipse(self._p(xy), **self._kw(kw))
+
+    def polygon(self, xy, **kw):
+        self._d.polygon(self._p(xy), **self._kw(kw))
+
+    def regular_polygon(self, bounding_circle, n_sides, rotation=0, **kw):
+        self._d.regular_polygon(self._p(bounding_circle), n_sides, rotation, **self._kw(kw))
+
+    def pieslice(self, xy, start, end, **kw):
+        self._d.pieslice(self._p(xy), start, end, **self._kw(kw))
+
+    def arc(self, xy, start, end, **kw):
+        self._d.arc(self._p(xy), start, end, **self._kw(kw))
+
+    def text(self, xy, text, font=None, **kw):
+        self._d.text(self._p(xy), text, font=ts.scaled_font(font, self.s), **self._kw(kw))
+
+    def textlength(self, text, font=None, **kw):
+        return self._d.textlength(text, font=font, **kw)
+
+    def textbbox(self, xy, text, font=None, **kw):
+        return self._d.textbbox(xy, text, font=font, **kw)
+
+
 class Cover:
-    def __init__(self, a, niche: str, palette: str, seed: int):
+    def __init__(self, a, niche: str, palette: str, seed: int, scale: float = 1.0, bleed: int = 0):
+        """scale: output pixels per logical pixel. bleed: logical px of print bleed around the canvas
+        (decorations that would sit near a trim line are moved inwards)."""
         from PIL import Image, ImageDraw  # noqa: F401
+        self.s, self.bleed = scale, bleed
+        self.PW, self.PH = round(W * scale), round(H * scale)
         self.a, self.niche, self.pname, self.p = a, niche, palette, P[palette]
         self.layout, self.motif, _, self.title_fonts, self.small_fonts = N[niche]
         if a.layout:
@@ -225,23 +286,30 @@ class Cover:
         self.lang = a.lang or ts.guess_lang(a.title)
         self.rtl = ts.is_rtl_lang(self.lang)
         self.labels = L(self.lang)
-        self.img = Image.new("RGBA", (W, H), rgb(self.p["bg1"], 255))
+        self.img = Image.new("RGBA", (self.PW, self.PH), rgb(self.p["bg1"], 255))
         self.m = 120  # side margin for text
 
     # --- primitives
     def layer(self):
         from PIL import Image
-        return Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        return Image.new("RGBA", (self.PW, self.PH), (0, 0, 0, 0))
+
+    def px(self, box):
+        """Logical box -> output pixel box."""
+        return tuple(round(v * self.s) for v in box)
+
+    def fill(self, color, box):
+        self.img.paste(color, self.px(box))
 
     def put(self, layer, blur: float = 0):
         from PIL import ImageFilter
         if blur:
-            layer = layer.filter(ImageFilter.GaussianBlur(blur))
+            layer = layer.filter(ImageFilter.GaussianBlur(blur * self.s))
         self.img.alpha_composite(layer)
 
     def gradient(self, c1, c2, box=(0, 0, W, H), horizontal=False):
         from PIL import Image
-        x0, y0, x1, y1 = box
+        x0, y0, x1, y1 = self.px(box)
         size = (x1 - x0, y1 - y0)
         mask = Image.linear_gradient("L")
         if horizontal:
@@ -253,7 +321,8 @@ class Cover:
 
     def glow(self, cx, cy, r, color, strength=0.6):
         from PIL import Image
-        r = int(r)
+        r = int(r * self.s)
+        cx, cy = cx * self.s, cy * self.s
         mask = Image.radial_gradient("L").resize((2 * r, 2 * r))
         mask = mask.point(lambda v: int(max(0, 255 - v) * strength))
         lay = self.layer()
@@ -264,23 +333,27 @@ class Cover:
 
     def grain(self, amount=0.06):
         from PIL import Image, ImageChops
-        noise = Image.effect_noise((W, H), 48).convert("RGBA")
+        noise = Image.effect_noise((W, H), 48)
+        if self.s != 1:
+            noise = noise.resize((self.PW, self.PH), Image.BICUBIC)
+        noise = noise.convert("RGBA")
         base = self.img.convert("RGB")
         grained = ImageChops.add(base, noise.convert("RGB"), 1.0, -128)
         self.img = Image.blend(base, grained, amount).convert("RGBA")
 
     def vignette(self, strength=0.4):
         from PIL import Image
-        big = Image.radial_gradient("L").resize((int(W * 1.5), int(H * 1.3)))
-        mask = big.crop(((big.width - W) // 2, (big.height - H) // 2, (big.width - W) // 2 + W, (big.height - H) // 2 + H))
+        pw, ph = self.PW, self.PH
+        big = Image.radial_gradient("L").resize((int(pw * 1.5), int(ph * 1.3)))
+        mask = big.crop(((big.width - pw) // 2, (big.height - ph) // 2, (big.width - pw) // 2 + pw, (big.height - ph) // 2 + ph))
         mask = mask.point(lambda v: int(max(0, v - 120) * 1.9 * strength))
-        dark = Image.new("RGBA", (W, H), (0, 0, 0, 255))
+        dark = Image.new("RGBA", (pw, ph), (0, 0, 0, 255))
         dark.putalpha(mask)
         self.img.alpha_composite(dark)
 
     def draw(self, layer=None):
         from PIL import ImageDraw
-        return ImageDraw.Draw(layer if layer is not None else self.img, "RGBA")
+        return ScaledDraw(ImageDraw.Draw(layer if layer is not None else self.img, "RGBA"), self.s)
 
     # --- text
     def font_for(self, text: str, role: str) -> str:
@@ -450,11 +523,11 @@ class Cover:
         if fade_band:
             y0, y1 = fade_band
             from PIL import ImageDraw
-            mask = Image.new("L", (W, H), 255)
-            md = ImageDraw.Draw(mask)
+            mask = Image.new("L", (self.PW, self.PH), 255)
+            md = ScaledDraw(ImageDraw.Draw(mask), self.s)
             md.rectangle((0, y0, W, y1), fill=0)
             from PIL import ImageFilter
-            mask = mask.filter(ImageFilter.GaussianBlur(120))
+            mask = mask.filter(ImageFilter.GaussianBlur(120 * self.s))
             alpha_ch = lay.getchannel("A")
             from PIL import ImageChops
             lay.putalpha(ImageChops.multiply(alpha_ch, mask))
@@ -476,7 +549,7 @@ class Cover:
     def apply_art(self, path):
         from PIL import Image, ImageOps
         art = Image.open(path).convert("RGBA")
-        art = ImageOps.fit(art, (W, H), Image.LANCZOS)
+        art = ImageOps.fit(art, (self.PW, self.PH), Image.LANCZOS)
         self.img = art
 
     # ============================================================== layouts
@@ -495,7 +568,7 @@ class Cover:
             self.shade(0.55)
         d = self.draw()
         acc = rgb(p["accent"])
-        m1, m2 = 64, 96
+        m1, m2 = 64 + 2 * self.bleed, 96 + 2 * self.bleed  # print: keep the frame clear of the trim line
         d.rectangle((m1, m1, W - m1, H - m1), outline=acc, width=5)
         d.rectangle((m2, m2, W - m2, H - m2), outline=acc, width=2)
         for cx, cy in ((m2, m2), (W - m2, m2), (m2, H - m2), (W - m2, H - m2)):
@@ -525,20 +598,21 @@ class Cover:
     def shade(self, strength=0.6, top=True, bottom=True):
         """Darken top and bottom of an illustration so type stays readable."""
         from PIL import Image
-        g = Image.linear_gradient("L").resize((W, H // 2))
+        pw, ph = self.PW, self.PH
+        g = Image.linear_gradient("L").resize((pw, ph // 2))
         if top:
             m = g.rotate(180).point(lambda v: int(v * strength))
-            dark = Image.new("RGBA", (W, H // 2), (0, 0, 0, 255))
+            dark = Image.new("RGBA", (pw, ph // 2), (0, 0, 0, 255))
             dark.putalpha(m)
             lay = self.layer()
             lay.paste(dark, (0, 0))
             self.img.alpha_composite(lay)
         if bottom:
-            m = g.point(lambda v: int(v * strength))
-            dark = Image.new("RGBA", (W, H // 2), (0, 0, 0, 255))
+            m = g.resize((pw, ph - ph // 2)).point(lambda v: int(v * strength))
+            dark = Image.new("RGBA", (pw, ph - ph // 2), (0, 0, 0, 255))
             dark.putalpha(m)
             lay = self.layer()
-            lay.paste(dark, (0, H // 2))
+            lay.paste(dark, (0, ph // 2))
             self.img.alpha_composite(lay)
 
     def geometric(self):
@@ -595,7 +669,7 @@ class Cover:
             self.apply_art(a.art)
             self.shade(0.6, top=False)
         else:
-            self.img.paste(rgb(p["bg1"], 255), (0, 0, W, H))
+            self.fill(rgb(p["bg1"], 255), (0, 0, W, H))
             d = self.draw()
             end_x = 0 if self.rtl else W
             r = int(W * 0.62)
@@ -742,7 +816,7 @@ class Cover:
             self.shade(0.7)
         else:
             self.gradient(p["bg1"], p["bg2"], (0, 0, W, int(H * 0.72)))
-            self.img.paste(rgb(p["bg2"], 255), (0, int(H * 0.72), W, H))
+            self.fill(rgb(p["bg2"], 255), (0, int(H * 0.72), W, H))
             d = self.draw()
             if self.motif in ("mountains", "planet", "forest", "city", "desert") and self.pname not in ("romance", "sunrise"):
                 for _ in range(260):
@@ -769,11 +843,11 @@ class Cover:
             self.draw(fog).rectangle((0, H * 0.66, W, H * 0.74), fill=(255, 255, 255, 34))
             self.put(fog, 60)
             from PIL import Image
-            g = Image.linear_gradient("L").resize((W, int(H * 0.42))).point(lambda v: int(v * 0.82))
+            g = Image.linear_gradient("L").resize((self.PW, int(self.PH * 0.42))).point(lambda v: int(v * 0.82))
             dark = Image.new("RGBA", g.size, (0, 0, 0, 255))
             dark.putalpha(g)
             lay = self.layer()
-            lay.paste(dark, (0, H - g.size[1]))
+            lay.paste(dark, (0, self.PH - g.size[1]))
             self.img.alpha_composite(lay)
             self.grain(0.08)
             self.vignette(0.5)
@@ -857,7 +931,7 @@ class Cover:
             self.apply_art(a.art)
             self.shade(0.55, top=False)
         else:
-            self.img.paste(rgb(p["bg1"], 255), (0, 0, W, H))
+            self.fill(rgb(p["bg1"], 255), (0, 0, W, H))
             d = self.draw()
             variant = self.motif if self.motif in ("circle", "block") else rng.choice(["circle", "block"])
             if variant == "circle":
@@ -951,10 +1025,10 @@ class Cover:
             self.apply_art(a.art)
             self.shade(0.5, bottom=False)
         else:
-            self.img.paste(rgb(p["bg1"], 255), (0, 0, W, split))
+            self.fill(rgb(p["bg1"], 255), (0, 0, W, split))
             self.pattern(self.motif if self.motif in ("grid", "hex", "dots") else "grid", p["pattern"], 90)
             self.glow(W * 0.5, split * 0.4, W * 0.8, mix(p["bg1"], "#FFFFFF", 0.3), 0.25)
-        self.img.paste(rgb(p["bg2"], 255), (0, split, W, H))
+        self.fill(rgb(p["bg2"], 255), (0, split, W, H))
         d = self.draw()
         d.rectangle((0, split, W, split + 28), fill=rgb(p["accent"]))
         th = self.text_block(a.title, "title", W - 2 * self.m, split * 0.5, 4, 170, 0, measure_only=True, gap=1.12)
@@ -1021,10 +1095,51 @@ def svg_cover(a, niche: str, palette: str) -> str:
 
 # ------------------------------------------------------------------ main
 
-def build(a) -> dict:
+def choose(a, i: int = 0) -> tuple[str, str, int]:
+    """(niche, palette, seed) of variant i (0-based): build() and the print cover use the same choice."""
     niche = resolve_niche(a.niche)
     palettes = N[niche][2]
     seed = a.seed if a.seed is not None else int(hashlib.md5((a.title + (a.series or "")).encode()).hexdigest()[:8], 16)
+    if a.palette:
+        pal = a.palette if a.palette in P else palettes[0]
+    else:
+        start = 0
+        if a.number and a.vary_by_number and str(a.number).isdigit():
+            start = int(a.number) - 1
+        pal = palettes[(start + i) % len(palettes)]
+    return niche, pal, seed + i * 7919
+
+
+def render_panel(a, width_in: float, height_in: float, dpi: int = 300, variant: int = 1, bleed_in: float = 0.0,
+                 textless: bool = False):
+    """The cover design at print size (Pillow image, width_in x height_in at dpi).
+
+    The layout is computed on a 1600 px wide logical canvas with the panel's proportions and drawn
+    at full resolution, so type stays sharp. bleed_in moves frames away from the trim line.
+    textless=True draws only the background (used behind the back cover)."""
+    global H
+    import copy
+    niche, pal, seed = choose(a, max(0, variant - 1))
+    b = copy.copy(a)
+    if textless:
+        b.title = b.subtitle = b.author = b.series = b.number = b.publisher = b.age = ""
+    saved = H
+    H = round(W * height_in / width_in)
+    try:
+        scale = width_in * dpi / W
+        img = Cover(b, niche, pal, seed, scale=scale, bleed=round(bleed_in * W / width_in)).render()
+    finally:
+        H = saved
+    size = (round(width_in * dpi), round(height_in * dpi))
+    if img.size != size:
+        from PIL import Image
+        img = img.resize(size, Image.LANCZOS)
+    return img, niche, pal
+
+
+def build(a) -> dict:
+    niche = resolve_niche(a.niche)
+    palettes = N[niche][2]
     out = Path(a.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     try:
@@ -1032,19 +1147,15 @@ def build(a) -> dict:
         have_pil = True
     except ImportError:
         have_pil = False
-    results = []
+    results, used = [], []
     count = max(1, a.variants)
-    for i in range(count):
-        if a.palette:
-            pal = a.palette if a.palette in P else palettes[0]
-        else:
-            start = 0
-            if a.number and a.vary_by_number and str(a.number).isdigit():
-                start = int(a.number) - 1
-            pal = palettes[(start + i) % len(palettes)]
-        target = out if count == 1 else out.with_name(f"{out.stem}_v{i + 1}{out.suffix}")
+    picks = [a.pick - 1] if a.pick else range(count)
+    for i in picks:
+        _, pal, seed = choose(a, i)
+        used.append(pal)
+        target = out if count == 1 or a.pick else out.with_name(f"{out.stem}_v{i + 1}{out.suffix}")
         if have_pil:
-            img = Cover(a, niche, pal, seed + i * 7919).render()
+            img = Cover(a, niche, pal, seed).render()
             img.save(target.with_suffix(".jpg"), "JPEG", quality=92, optimize=True)
             results.append(str(target.with_suffix(".jpg")))
         else:
@@ -1052,7 +1163,7 @@ def build(a) -> dict:
             target.write_text(svg_cover(a, niche, pal), encoding="utf-8")
             results.append(str(target))
     preview = None
-    if have_pil and count > 1:
+    if have_pil and count > 1 and not a.pick:
         from PIL import Image, ImageDraw
         tw, th = 480, 768
         sheet = Image.new("RGB", (count * (tw + 30) + 30, th + 60), (235, 235, 235))
@@ -1062,7 +1173,7 @@ def build(a) -> dict:
             ImageDraw.Draw(sheet).text((30 + i * (tw + 30), 6), f"v{i + 1}", fill=(40, 40, 40))
         preview = str(out.with_name(f"{out.stem}_preview.jpg"))
         sheet.save(preview, "JPEG", quality=85)
-    return {"niche": niche, "layout": a.layout or N[niche][0], "palettes": palettes, "files": results,
+    return {"niche": niche, "layout": a.layout or N[niche][0], "palettes": palettes, "files": results, "file_palettes": used,
             "preview": preview, "renderer": "pillow+raqm" if have_pil and ts.raqm_available() else ("pillow" if have_pil else "svg")}
 
 
@@ -1082,6 +1193,7 @@ def parser():
     ap.add_argument("--layout", default="", choices=["", "classic", "geometric", "bold", "kids", "cinematic", "minimal", "nature", "academic"])
     ap.add_argument("--variants", type=int, default=1, help="make N covers with different palettes + a preview sheet")
     ap.add_argument("--vary-by-number", action="store_true", help="series: each volume takes the next palette")
+    ap.add_argument("--pick", type=int, default=0, help="draw only variant N of a --variants set (the one the user chose)")
     ap.add_argument("--seed", type=int, default=None)
     ap.add_argument("--out", default="cover.jpg")
     ap.add_argument("--list", action="store_true", help="list niches and palettes")

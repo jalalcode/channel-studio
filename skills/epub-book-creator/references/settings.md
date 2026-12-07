@@ -60,6 +60,10 @@ Full form (every line optional except the title):
 | sources | المصادر | sources | none / cite / strict | cite for academic, religious, history, health |
 | publisher, isbn, date | الناشر، ردمك، التاريخ | éditeur | text | empty / today |
 | digits | الأرقام | — | western (0-9) / arabic-indic (٠-٩) | western for Maghreb, else follow user's writing |
+| print | ورقي، النسخة الورقية، طباعة | papier, broché | yes / no: also make the paperback PDFs | ask at the final stage |
+| trim | المقاس، القطع | format | 6x9, 5.5x8.5, 8.5x8.5, a5… (`references/print-kdp.md`) | 6x9; kids 8.5x8.5 |
+| paper | الورق | papier | white / cream / color / standard-color | cream (literature), white (nonfiction), color (kids) |
+| back_cover | الغلاف الخلفي، نبذة | quatrième | 100–180 words in the book's language | write it with the user at the print stage |
 
 ## Book types
 

@@ -12,8 +12,9 @@ mkdir -p .qwen/skills && cp -r epub-book-creator .qwen/skills/
 ```
 
 Restart Qwen Code (skills load at start; `qwen --debug` shows loading errors), then type
-`اكتب كتاب: العنوان`. Requirements: Python 3; optional `pip install pillow` and
-`pip install epubcheck` + Java.
+`اكتب كتاب: العنوان`. Requirements: Python 3; optional `pip install pillow`,
+`pip install epubcheck` + Java, and `pip install weasyprint pypdf` for the paperback PDFs
+(`scripts/build_print_pdf.py`, see `references/print-kdp.md`).
 
 ## 2. Qwen Chat (chat.qwen.ai) or any Qwen model through an API
 
@@ -28,4 +29,5 @@ Restart Qwen Code (skills load at start; `qwen --debug` shows loading errors), t
 python epub-book-creator/scripts/build_epub.py book.md
 ```
 
-or in Google Colab with the cell in `platforms/gemini.md`.
+or in Google Colab with the cell in `platforms/gemini.md` (a second cell there makes the paperback
+PDFs for KDP).

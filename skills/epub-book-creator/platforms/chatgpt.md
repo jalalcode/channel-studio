@@ -58,8 +58,12 @@ generated image.
 Final stage – python /mnt/data/epub-book-creator/scripts/build_epub.py /mnt/data/books/<slug>/
 Fix every ERROR it reports and rebuild. Write listing.md (references/publishing.md). Give
 download links: the .epub, cover.jpg, listing.md, plus a 3–5 line summary.
+Paperback (offer it after the EPUB): agree trim, paper and back_cover text (book.json), then
+python /mnt/data/epub-book-creator/scripts/build_print_pdf.py /mnt/data/books/<slug>/ ; read
+references/print-kdp.md. If WeasyPrint is missing and pip install weasyprint fails, say so and
+give the command to run on their computer or in Colab. Arabic/Persian: KDP prints no paperbacks.
 User commands anytime: تابع · عدّل … · أعد كتابة الفصل N · أضف فصلًا عن … · أكمل الباقي دفعة
-واحدة · ابنِ الآن · أين وصلنا؟  New chat on an existing book: ask for plan.md and the files.
+واحدة · ابنِ الآن · أين وصلنا؟ · النسخة الورقية  New chat on an existing book: ask for plan.md.
 
 WRITING RULES
 - Write natively in the book's language and culture; match the age band exactly.

@@ -31,3 +31,12 @@
 - [ ] Metadata: title, author, language, description, subjects, series.
 - [ ] RTL books: page progression right-to-left (the builder sets it from the language).
 - [ ] Files delivered: `.epub`, `cover.jpg`, `listing.md`.
+
+**Paperback (when made)**
+- [ ] `build_print_pdf.py` ran without warnings you have not explained to the user.
+- [ ] Looked at the title page, contents (page numbers), a chapter opening, a spread with running
+      heads, a footnote page, a figure or table page, and the last page.
+- [ ] Guides image: text inside the green safe lines, spine text between the folds, yellow barcode
+      zones empty; back cover text readable.
+- [ ] Interior and cover built from the same page count; `print-specs.md` delivered with both PDFs.
+- [ ] Right-to-left Arabic/Persian book: the user knows KDP does not print it and which printer to use.

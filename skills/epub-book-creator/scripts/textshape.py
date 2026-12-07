@@ -75,15 +75,19 @@ FONT_FILES = {
     "kufi": ("ReemKufi-Variable.ttf", 700),
     "readex": ("ReadexPro-Bold.ttf", None),
     "readex-medium": ("ReadexPro-Medium.ttf", None),
+    "crimson": ("CrimsonText-Regular.ttf", None),
+    "crimson-italic": ("CrimsonText-Italic.ttf", None),
+    "crimson-bold": ("CrimsonText-Bold.ttf", None),
 }
 
 # Fonts without Arabic glyphs, and fonts without the presentation forms the built-in shaper
 # emits. Used to pick a safe substitute.
-NO_ARABIC = {"playfair", "playfair-regular"}
+NO_ARABIC = {"playfair", "playfair-regular", "crimson", "crimson-italic", "crimson-bold"}
 # (checked with fontTools: only Amiri and the patched Readex Pro carry every form the shaper uses)
 NO_PRESENTATION_FORMS = {"ruqaa", "baloo", "baloo-medium", "kufi", "lalezar"}
 FALLBACK_FOR = {"ruqaa": "amiri-bold", "baloo": "readex", "baloo-medium": "readex-medium", "lalezar": "readex",
-                "kufi": "readex", "playfair": "amiri-bold", "playfair-regular": "amiri"}
+                "kufi": "readex", "playfair": "amiri-bold", "playfair-regular": "amiri",
+                "crimson": "amiri", "crimson-italic": "amiri", "crimson-bold": "amiri-bold"}
 
 
 def raqm_available() -> bool:
@@ -120,7 +124,16 @@ def load_font(name: str, size: int):
             font.set_variation_by_axes([weight])
         except Exception:
             pass
+    font.ts_name = name
     return font
+
+
+def scaled_font(font, s: float):
+    """The same face `s` times larger (covers drawn at print resolution measure in logical pixels)."""
+    name = getattr(font, "ts_name", None)
+    if name is None or s == 1:
+        return font
+    return load_font(name, max(1, round(font.size * s)))
 
 
 # ---------------------------------------------------------------- built-in Arabic shaper
@@ -240,6 +253,13 @@ def _try_external_shaper(text: str):
 def visual(text: str) -> str:
     """Text as it must be handed to Pillow: unchanged with raqm, shaped+reordered without."""
     if raqm_available() or not has_rtl(text):
+        return text
+    return visual_forced(text)
+
+
+def visual_forced(text: str) -> str:
+    """Shaped and reordered for a renderer that draws strictly left to right, whatever Pillow can do."""
+    if not has_rtl(text):
         return text
     ext = _try_external_shaper(text)
     if ext is not None:

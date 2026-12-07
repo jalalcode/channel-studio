@@ -32,7 +32,6 @@ import json
 import mimetypes
 import re
 import shutil
-import subprocess
 import sys
 import tempfile
 import uuid
@@ -614,7 +613,8 @@ def maybe_make_cover(book: dict, base: Path, workdir: Path) -> Path | None:
     series = book.get("series") or {}
     args = ["--title", book.get("title", ""), "--out", str(workdir / "cover.jpg")]
     for flag, key in (("--subtitle", "subtitle"), ("--author", "author"), ("--niche", "niche"), ("--lang", "language"),
-                      ("--age", "age"), ("--publisher", "publisher")):
+                      ("--age", "age"), ("--publisher", "publisher"), ("--layout", "cover_layout"),
+                      ("--palette", "cover_palette"), ("--pick", "cover_variant")):
         if book.get(key):
             args += [flag, str(book[key])]
     if isinstance(series, dict) and series.get("name"):

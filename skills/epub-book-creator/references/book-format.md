@@ -37,6 +37,12 @@ my-book/
 | `extra_css` | CSS appended to the stylesheet |
 | `labels` | override UI words, e.g. `{"toc": "الفهرس"}` |
 | `output` | output file name without `.epub` (ASCII) |
+| `cover_variant`, `cover_palette`, `cover_layout` | the cover the user chose (variant 1–3 of `make_cover.py --variants 3`); the drawn ebook cover and the paperback cover use it |
+| `trim`, `paper`, `bleed` | paperback size, paper (white, cream, color, standard-color), bleed (`references/print-kdp.md`) |
+| `back_cover`, `tagline`, `author_bio` | paperback back cover text (blank line between paragraphs) |
+| `isbn_print` | paperback ISBN (the ebook `isbn` is never reused) |
+| `print_font_size`, `chapter_start`, `print_toc`, `print_toc_depth`, `running_heads`, `print_css` | paperback layout options |
+| `barcode_image`, `barcode_side` | your own ISBN barcode for the paperback cover (else KDP adds one) |
 
 Section `type` values: `chapter` (default), `part`, `introduction`, `preface`, `foreword`,
 `prologue`, `epilogue`, `conclusion`, `appendix`, `glossary`, `bibliography`, `acknowledgments`,

@@ -1,13 +1,15 @@
 ---
 name: epub-book-creator
-description: Write and publish complete EPUB 3 ebooks of any kind (novels, children's picture books, guides, textbooks, academic, religious, self-help, cookbooks, series) in any language including Arabic and other right-to-left scripts, with a professional cover designed for the book's niche, illustrations or data charts, and a store listing. Works from just a title; optional settings (domain, language, series, age, detail, style, illustrations). Default flow is outline first, then stage by stage with the user's approval. Use whenever the user wants an ebook, EPUB, KDP or Kindle book, Google Play or Apple book, or a book series written or packaged, even if they only give a title, e.g. "اكتب كتاب", "أنشئ كتاب epub", "كتاب عن", "قصة أطفال", "سلسلة كتب", "écris un livre", "crée un ebook", "write a book about".
+description: Write and publish complete EPUB 3 ebooks of any kind (novels, children's picture books, guides, textbooks, academic, religious, self-help, cookbooks, series) in any language including Arabic and other right-to-left scripts, with a professional cover designed for the book's niche, illustrations or data charts, a store listing, and print-ready paperback PDFs (interior and full-wrap cover with spine) for Amazon KDP and other print-on-demand services. Works from just a title; optional settings (domain, language, series, age, detail, style, illustrations). Default flow is outline first, then stage by stage with the user's approval. Use whenever the user wants an ebook, EPUB, paperback or print PDF, KDP or Kindle book, Google Play or Apple book, or a book series written or packaged, even if they only give a title, e.g. "اكتب كتاب", "أنشئ كتاب epub", "كتاب عن", "قصة أطفال", "سلسلة كتب", "نسخة ورقية", "écris un livre", "crée un ebook", "write a book about".
 license: Code MIT; bundled fonts SIL Open Font License 1.1 (see assets/fonts)
 ---
 
 # EPUB Book Creator
 
 Turns a title (and optional settings) into a finished, validated EPUB 3 book: planned, written,
-illustrated, with a niche-specific cover, built and checked, plus the text a store listing needs.
+illustrated, with a niche-specific cover, built and checked, plus the text a store listing needs,
+and on request the paperback: a print-ready interior PDF and a full-wrap cover PDF for Amazon KDP
+or another print-on-demand service.
 
 The skill works in any agent that can read files and run Python 3 (Claude, ChatGPT with code
 interpreter, Gemini CLI, Qwen Code, Codex...). The scripts use only the standard library; Pillow is
@@ -36,6 +38,8 @@ default. The main ones:
 | الرسومات / illustrations | none, children, explanatory, data, mixed | auto from book type |
 | الغلاف / cover | auto, or hints (colors, mood, art yes/no) | auto from the niche |
 | المراحل / staged | yes / no | **yes** |
+| ورقي / print | yes / no: also make the paperback PDFs | ask at the final stage |
+| المقاس، الورق / trim, paper | 6x9, 5.5x8.5, 8.5x8.5…; white, cream, color | 6x9 (kids 8.5x8.5); cream for literature, white for nonfiction, color for kids |
 | إضافات / extras | glossary, exercises, quizzes, summaries, references, activities, answer key... | auto from book type |
 
 ## 2. The staged workflow (default)
@@ -70,11 +74,13 @@ chapters may share a stage; a picture book is usually one stage for the text). F
 or adjust (see section 4). Can come right after the outline if the user wants it early.
 
 **Final stage — Build and deliver.** Build the EPUB, validate it, fix every error, write
-`listing.md`, and hand over the files (section 5).
+`listing.md`, and hand over the files (section 5). Then ask whether they also want the paperback
+(skip the question if they already said): «هل تريد النسخة الورقية PDF لأمازون KDP؟» (section 6).
 
 User commands to honor at any point: «تابع» continue · «عدّل …» revise · «أعد كتابة الفصل N» ·
 «أضف فصلاً عن …» · «احذف …» · «غيّر الأسلوب إلى …» · «أكمل الباقي دفعة واحدة» finish without
-stopping · «ابنِ الآن» build with what exists · «أين وصلنا؟» show progress from `plan.md`.
+stopping · «ابنِ الآن» build with what exists · «أين وصلنا؟» show progress from `plan.md` ·
+«النسخة الورقية» / «PDF للطباعة» build the paperback PDFs (section 6).
 
 When resuming in a new session, read `plan.md` first and continue from the first unticked stage.
 
@@ -109,7 +115,10 @@ python scripts/make_cover.py --list                      # all niches, layouts, 
   `references/covers.md`) and pass it with `--art art.png`. Never let an image model write the
   title: the script sets all text so Arabic and every script render correctly.
 - Look at the preview image yourself before showing it; fix overlaps, cut words or weak contrast.
-- Rename the chosen one to `cover.jpg` in the project folder (the builder picks it up).
+- Rename the chosen one to `cover.jpg` in the project folder (the builder picks it up), and record
+  the choice in `book.json` / front matter: `"cover_variant": 2` (plus `cover_palette` or
+  `cover_layout` if you forced one). The paperback cover is redrawn from these settings at print
+  resolution, so it matches the ebook cover.
 
 ## 5. Build, validate, deliver
 
@@ -132,7 +141,38 @@ python scripts/build_epub.py <project>/book.md     # or one Markdown file with f
 - Deliver: the `.epub`, `cover.jpg`, `listing.md`, and a 3–5 line summary (chapters, words,
   images, validation result, anything the user must verify).
 
-## 6. Illustrations and charts
+## 6. Paperback for Amazon KDP (print PDF)
+
+Read `references/print-kdp.md` first. Ask for (or decide and say) the trim size and paper; write
+the back-cover text with the user (`back_cover`, optional `tagline` and `author_bio`, in the book's
+language, 100–180 words) into `book.json` / front matter. Then:
+
+```bash
+pip install weasyprint pypdf          # once; Pillow is also needed for the cover
+python scripts/build_print_pdf.py <project>/ --trim 6x9 --paper cream
+python scripts/build_print_pdf.py --sizes                 # trim sizes and paper types
+```
+
+- Writes `<project>/print/`: `<name>-interior.pdf`, `<name>-cover.pdf` (back + spine + front with
+  bleed, 300 dpi), `<name>-cover-guides.png` (trim, fold, safe and barcode lines: look at it, never
+  upload it) and `print-specs.md` (sizes, page count, spine width, the KDP upload choices).
+- The script sets the KDP rules itself: gutter from the page count, mirrored margins, chapters on
+  right-hand pages, running heads, page numbers, contents with page numbers, footnotes at the foot
+  of the page, embedded fonts, even page count of at least 24, spine width from page count and
+  paper, spine text only from 80 pages, a free 2 x 1.2 in barcode area.
+- Look at several interior pages (render a few with `pdftoppm -r 50` or open the PDF) and the
+  guides image before delivering. Fix what you see; the page count changes with every text or
+  setting change, so always rebuild interior and cover together.
+- **Right-to-left books:** the PDFs come out bound on the right, front cover left of the spine (the
+  layout KDP asks for with right-to-left reading direction). KDP prints Hebrew and Yiddish
+  paperbacks this way, but tell the user plainly that it does not take Arabic or Persian paperbacks
+  at present (ebook only), so those need a printer offering right-to-left binding (IngramSpark /
+  Lightning Source, or a local printer).
+- No WeasyPrint and no way to install it: the script still writes the print HTML and the cover; tell
+  the user to run the same command on their computer or in Google Colab (`platforms/gemini.md`).
+- Deliver: both PDFs, `print-specs.md`, and the KDP steps from it in the user's language.
+
+## 7. Illustrations and charts
 
 Decide per `references/illustrations.md`:
 - **children**: one illustration per page or spread, consistent characters (character sheet in
@@ -142,10 +182,11 @@ Decide per `references/illustrations.md`:
   (bar, hbar, line, pie, donut; any language). Use the PNG when the book targets Kindle.
 - Every image needs real alt text (what it shows and why it matters); put a caption when useful.
 
-## 7. Quality gate before delivering
+## 8. Quality gate before delivering
 
 Run through `references/quality-checklist.md`: structure, language, facts, images, cover at
-thumbnail size, validation, metadata. Report what you checked in one line.
+thumbnail size, validation, metadata, and the print checks when you made the paperback. Report
+what you checked in one line.
 
 ## Agents without code execution
 

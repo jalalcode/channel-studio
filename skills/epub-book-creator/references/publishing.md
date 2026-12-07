@@ -42,6 +42,15 @@ End with who the book is for. No claims you cannot support, no "bestseller".>
   side (ours: 1600). Arabic is supported with right-to-left page progression.
 - **Kobo / Draft2Digital / others**: EPUB 3 passing EPUBCheck; same cover.
 
+## Paperback (print on demand)
+
+Make it with `scripts/build_print_pdf.py` and follow `references/print-kdp.md`: interior PDF,
+full-wrap cover PDF, `print-specs.md` with the exact KDP choices (ink and paper, trim, bleed).
+The paperback needs its own ISBN (KDP gives one free); keep title, subtitle, author and series
+identical to the ebook so Amazon links the two formats on one product page. Arabic and Persian
+paperbacks are not available on KDP at present (ebook only); Hebrew and Yiddish are, with
+right-to-left reading direction. Add to `listing.md` under معلومات النشر: trim, paper, page count.
+
 ## Series
 
 - Same series name spelled identically in every volume; numbers 1, 2, 3…
