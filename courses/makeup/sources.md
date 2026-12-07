@@ -77,3 +77,21 @@
 - Cleveland Clinic — Cleaning makeup brushes: https://health.clevelandclinic.org/cleaning-makeup-brushes
 
 ملاحظة الوحدة 3: اختبار خط الفك، ودائرة تصحيح الألوان، ومواضع الكونسيلر، ومواعيد غسل فرش البودرة قواعد مهنية شائعة تختلف تفاصيلها قليلاً بين المصادر. أما واقي الشمس واختبار الحساسية وصلاحية الماسكارا فمن توصيات الأكاديمية الأمريكية للأمراض الجلدية وهيئة الغذاء والدواء الأمريكية.
+
+## 5.1 · 5.2 الحاجبان
+- NIH Elements of Morphology — Periorbital Region: https://elementsofmorphology.nih.gov/anatomy-periorbital.shtml
+- L'Oréal Paris — How To Find the Best Brow Shape: https://www.lorealparisusa.com/beauty-magazine/makeup/eye-makeup/eyebrow-shapes
+
+## 5.3 · 5.4 ظلال العيون
+- Charlotte Tilbury — Eyeshadow for Different Eye Shapes: https://www.charlottetilbury.com/us/secrets/eyeshadow-for-different-eye-shapes
+- Makeup.com — How to Apply Eyeshadow for Your Eye Shape: https://makeup.com/makeup-tutorials/eyes/how-to-apply-eye-shadow-for-your-eye-shape
+
+## 5.5 الآيلاينر والكحل
+- FDA — Kohl, Kajal, Al-Kahal, Surma… Beware Lead Poisoning: https://www.fda.gov/cosmetics/products/kohl-kajal-al-kahal-surma-tiro-tozali-or-kwalli-any-name-beware-lead-poisoning
+- FDA — Eye Cosmetic Safety: https://www.fda.gov/cosmetics/cosmetic-products/eye-cosmetic-safety
+
+## 5.6 الرموش والماسكارا
+- FDA — Eye Cosmetic Safety (المرجع السابق)
+- FDA — Cosmetics Safety Q&A: Shelf Life: https://www.fda.gov/cosmetics/resources-consumers-cosmetics/cosmetics-safety-qa-shelf-life
+
+ملاحظة الوحدة 5: أشكال الحواجب حسب الوجه، ومواضع الظلال والآيلاينر حسب العين، إرشادات من فناني المكياج تختلف تفاصيلها بين المصادر. أما تحذير الكحل والرصاص وقواعد سلامة الماسكارا فمن هيئة الغذاء والدواء الأمريكية.
