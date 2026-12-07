@@ -110,3 +110,23 @@
 ## 6.4 الثبات والعناية
 - [AAD: Heal dry, chapped lips](https://www.aad.org/public/everyday-care/skin-care-basics/dry/heal-dry-chapped-lips)
 - [FDA: Using cosmetics safely](https://www.fda.gov/cosmetics/resources-consumers-cosmetics/using-cosmetics-safely)
+
+## 7.1 · 7.2 الإطلالة اليومية وإطلالة العمل
+- [Lookfantastic: 10-minute makeup look](https://lookfantastic.com/blog/advice/10-minute-makeup-look)
+- [IPSY: Minimalist makeup](https://www.ipsy.com/blog/minimalist-makeup)
+- [AAD: Understand sunscreen labels](https://www.aad.org/public/everyday-care/sun-protection/shade-clothing-sunscreen/understand-sunscreen-labels)
+- ملاحظة: أوقات الخطوات تقريبية، وتختلف بين المصادر.
+
+## 7.3 السهرة
+- [Charlotte Tilbury: Eyeshadow for different eye shapes](https://www.charlottetilbury.com/us/secrets/eyeshadow-for-different-eye-shapes)
+- [FDA: Eye cosmetic safety](https://www.fda.gov/cosmetics/cosmetic-products/eye-cosmetic-safety): منتجات مخصصة للعين فقط.
+
+## 7.4 العروس
+- [Makeup.com: Wedding makeup tips](https://www.makeup.com/makeup-tutorials/makeup-tutorials/wedding-makeup-tips)
+- [Zola: Test your wedding makeup](https://www.zola.com/expert-advice/test-your-wedding-makeup): التصوير بالفلاش وبدونه، ولبس التجربة ساعات.
+- [AAD: Test skin care products](https://www.aad.org/public/everyday-care/skin-care-secrets/prevent-skin-problems/test-skin-care-products)
+- ملاحظة: موعد التجربة يختلف بين المصادر (من 3 أسابيع إلى شهرين قبل العرس).
+
+## 7.5 الأخطاء الشائعة
+- [FDA: Cosmetics shelf life](https://www.fda.gov/cosmetics/resources-consumers-cosmetics/cosmetics-safety-qa-shelf-life)
+- [Cleveland Clinic: Cleaning makeup brushes](https://health.clevelandclinic.org/cleaning-makeup-brushes)
