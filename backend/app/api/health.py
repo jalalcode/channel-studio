@@ -8,8 +8,8 @@ from fastapi import APIRouter
 
 from app.core.config import BASE_DIR, get_settings
 from app.core.responses import ok
-from app.models.video import PLATFORMS, STAGES
-from app.services import kinds, tts
+from app.models.video import STAGES
+from app.services import formats, kinds, tts
 
 router = APIRouter(prefix="/api", tags=["meta"])
 
@@ -44,5 +44,6 @@ def meta():
         "motion_hint": motion_hint,
         "kinds": kinds.public(),
         "stages": STAGES,
-        "platforms": PLATFORMS,
+        "platforms": formats.PLATFORMS,
+        "formats": formats.public(),
     })

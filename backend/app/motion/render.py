@@ -13,15 +13,15 @@ from collections.abc import Callable
 from pathlib import Path
 
 from app.core.config import BASE_DIR, get_settings
-from app.services import storyboard
+from app.services import formats, storyboard
 
 HERE = Path(__file__).resolve().parent
 FPS = 30
-SIZE = (1080, 1920)
 MIN_SHOT = 1.1  # seconds: shorter beats are merged into the previous one
 
 
-def build_story(designs: list[dict], words: list[list[dict]], durations: list[float], theme: dict | str) -> dict:
+def build_story(designs: list[dict], words: list[list[dict]], durations: list[float], theme: dict | str,
+                fmt: str | None = None) -> dict:
     """Timeline with absolute times: one caption block per scene, one shot per beat.
 
     A beat starts at its spoken word (from the voice timings); beats closer than MIN_SHOT
@@ -48,6 +48,7 @@ def build_story(designs: list[dict], words: list[list[dict]], durations: list[fl
     return {
         "accent": theme["accent"],
         "theme": theme,
+        "layout": formats.layout(fmt),
         "duration": round(t, 3),
         "fonts": {
             "bold": (s.fonts_dir / "ReadexPro-Bold.ttf").resolve().as_uri(),
@@ -95,7 +96,8 @@ def _render_range(story: dict, first: int, last: int, out: Path, tick: Callable[
             if s.chromium_path:
                 launch["executable_path"] = s.chromium_path
             browser = p.chromium.launch(**launch)
-            page = browser.new_page(viewport={"width": SIZE[0], "height": SIZE[1]}, device_scale_factor=1)
+            size = {"width": story["layout"]["width"], "height": story["layout"]["height"]}
+            page = browser.new_page(viewport=size, device_scale_factor=1)
             page.goto((HERE / "template.html").as_uri())
             page.evaluate("s => window.setup(s)", story)
             cdp = page.context.new_cdp_session(page)

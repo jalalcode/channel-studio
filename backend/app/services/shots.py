@@ -10,7 +10,7 @@ from pathlib import Path
 
 from app.core.config import get_settings
 from app.models import Video
-from app.services import kinds, media_tools, storyboard, texts, tts
+from app.services import formats, kinds, media_tools, storyboard, texts, tts
 from app.services.script_parser import Scene, parse_script, script_hash
 
 log = logging.getLogger(__name__)
@@ -96,11 +96,12 @@ def story_theme(v: Video) -> dict[str, str]:
     return kinds.theme(v.kind, get_settings().accent_color)
 
 
-def preview_story(designs: list[dict], words: list[list[dict]], durations: list[float], theme: dict) -> dict:
+def preview_story(designs: list[dict], words: list[list[dict]], durations: list[float], theme: dict,
+                  fmt: str | None = None) -> dict:
     """The render's story, with fonts served over http so the browser preview can load them."""
     from app.motion import render as motion
 
-    story = motion.build_story(designs, words, durations, theme)
+    story = motion.build_story(designs, words, durations, theme, formats.valid(fmt))
     story["fonts"] = {"bold": "/motion-fonts/ReadexPro-Bold.ttf", "medium": "/motion-fonts/ReadexPro-Medium.ttf"}
     # the editor picks any icon, so the preview needs them all
     story["icons"] = storyboard.icons()

@@ -113,7 +113,7 @@ async def _render_motion(video_id: str, v: Video, st: dict, scenes, clips: list[
     _update(video_id, job_message="يصمم المشاهد…", job_progress=0.36)
     designs, by = await shots.design(v, st, scenes)
     words = [tts.load_words(c, sc.narration, d - 0.4) for c, sc, d in zip(clips, scenes, durations)]
-    story = motion.build_story(designs, words, durations, shots.story_theme(v))
+    story = motion.build_story(designs, words, durations, shots.story_theme(v), v.format)
     story_path = base / "story.json"
     story_path.write_text(json.dumps(story, ensure_ascii=False), encoding="utf-8")
     narration = base / "narration_timeline.wav"
@@ -137,7 +137,7 @@ async def _render_classic(video_id: str, v: Video, st: dict, scenes, clips: list
     """One still per scene with a slow zoom (no browser needed)."""
     base = video_dir(v.id)
     _update(video_id, job_message="يرسم المشاهد…", job_progress=0.36)
-    frames = await asyncio.to_thread(render.draw_frames, scenes, base / "frames", st["channel"]["name"])
+    frames = await asyncio.to_thread(render.draw_frames, scenes, base / "frames", st["channel"]["name"], v.format)
     seg_dir = base / "segments"
     if seg_dir.exists():
         shutil.rmtree(seg_dir)
@@ -147,7 +147,7 @@ async def _render_classic(video_id: str, v: Video, st: dict, scenes, clips: list
         _update(video_id, job_message=f"يرندر المشهد {i + 1} من {len(scenes)}…",
                 job_progress=0.4 + 0.55 * i / len(scenes))
         seg = seg_dir / f"seg_{i:02d}.mp4"
-        await asyncio.to_thread(render.encode_segment, fr, au, sec, seg)
+        await asyncio.to_thread(render.encode_segment, fr, au, sec, seg, v.format)
         segments.append(seg)
     _update(video_id, job_message="يجمع الفيديو…", job_progress=0.96)
     await asyncio.to_thread(render.concat_segments, segments, out)
@@ -166,7 +166,7 @@ async def _render(video_id: str) -> None:
     durations = await asyncio.to_thread(render.scene_durations, clips)
 
     style = get_settings().video_style
-    h = script_hash(v.script, st["channel"]["name"], provider, style, v.kind)
+    h = script_hash(v.script, st["channel"]["name"], provider, style, v.kind, v.format)
     out = base / f"video_{h}_{int(time.time())}.mp4"  # new URL per render, so browsers never show a cached copy
     for old in base.glob("video_*.mp4"):
         old.unlink(missing_ok=True)

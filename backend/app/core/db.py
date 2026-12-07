@@ -19,7 +19,10 @@ def init_db() -> None:
 
 
 # columns added after the first release: (table, column, SQL type and default)
-_NEW_COLUMNS = [("video", "kind", "VARCHAR NOT NULL DEFAULT 'explainer'")]
+_NEW_COLUMNS = [
+    ("video", "kind", "VARCHAR NOT NULL DEFAULT 'explainer'"),
+    ("video", "format", "VARCHAR NOT NULL DEFAULT 'vertical'"),
+]
 
 
 def _add_missing_columns() -> None:

@@ -8,6 +8,7 @@ import { STAGE_COLOR, STAGE_NAMES } from '../lib/stages'
 import { useUi } from '../store/ui'
 import StageAction from './StageAction'
 import KindPicker from './KindPicker'
+import FormatPicker from './FormatPicker'
 
 export default function VideoDetail({ video: v, videos }) {
   const act = useVideoAction()
@@ -65,6 +66,17 @@ export default function VideoDetail({ video: v, videos }) {
             patch({ kind })
           }}
         />
+        <div className="mt-3">
+          <FormatPicker
+            value={v.format}
+            disabled={running}
+            onChange={(format) => {
+              if (format === v.format) return
+              if (v.video_url && !window.confirm('تغيير الصيغة يغيّر مقاس الفيديو، فيُلغى الفيديو المولّد. تكمل؟')) return
+              patch({ format })
+            }}
+          />
+        </div>
       </div>
 
       <StageAction key={v.id} video={v} />

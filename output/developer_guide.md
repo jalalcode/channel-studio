@@ -46,6 +46,10 @@
    وتوجيهًا للكاتب (`ai.script`) والمسوّق (`ai.ideas`) والمصمم (`ai.storyboard`)، وخيارات التصميم التلقائي (`auto`)،
    وألوان القالب (`theme`: `accent`, `bg-1..3`, `paper` تصير متغيرات CSS في `setup`). النوع جزء من بصمة التصميم والفيديو.
    الأعمدة الجديدة تُضاف لقواعد البيانات القديمة في `db._add_missing_columns`.
+7. **الصيغ** (`app/services/formats.py`، عمود `video.format`): لكل صيغة مقاس الإطار، والمنصات المناسبة، وتخطيط القالب
+   المتحرك (`motion`: لوحة تخطيط تُصغَّر بـ `scale` داخل الإطار، ومواضع الشارة واللقطات والترجمة بالبكسل)،
+   وتخطيط الفيديو الكلاسيكي (`classic`: نسب من الارتفاع). `formats.layout` يصل إلى القالب داخل `story.layout`
+   فيضبط متغيرات CSS (`--w`, `--h`, `--lw`, `--lh`, `--ls`, `--chip-top`…)، والمتصفح يفتح بمقاس الصيغة.
 
 ## خريطة العمل
 
@@ -133,6 +137,7 @@ npm run build                          # dist/ ، يقدّمه الـ backend ت
 | تغيير قاعدة البيانات | `backend/.env` → `DATABASE_URL` | الإنتاج | `postgresql+psycopg://...` (أضف `uv add psycopg[binary]`) |
 | CORS للإنتاج | `backend/.env` → `CORS_ORIGINS` | نشر الواجهة على نطاق آخر | `["https://studio.example.com"]` |
 | عنوان الـ API للواجهة | `frontend/.env` → `VITE_API_URL` | الواجهة على نطاق آخر | `https://api.example.com` |
+| صيغة جديدة | `backend/app/services/formats.py`: مدخل في `FORMATS` (المقاس زوجي، المنصات، `motion`، `classic`). `test_formats.py` يتحقق أن التخطيط داخل الإطار | مقاس لمنصة أخرى | `"story": {"size": (1080, 1920), ...}` |
 | نوع فيديو جديد (قالب) | `backend/app/services/kinds.py`: مدخل في `KINDS` (الاسم، المشاهد، توجيه الكاتب والمصمم، `auto`، `theme`). الواجهة تقرؤه من `/api/meta`، وأيقونته في `frontend/src/components/KindPicker.jsx` (`ICONS`) | نوع محتوى جديد للقناة | `"recipe": {"name": "وصفة", "scenes": [...], ...}` |
 | شكل الفيديو المتحرك | `backend/app/motion/motion.css` (ألوان، أحجام) و`motion.js` (`BUILD`/`POSE` لكل نوع، `ENTER`, `EXIT`, `SPEED`) | تخصيص هوية القناة | `ACCENT_COLOR=#4F8CE8` في `.env` |
 | نوع لقطة جديد | `motion.js` (`BUILD.x` و`POSE.x`) + `storyboard.py` (`TYPES`, `sanitize`) + وصفه في `ai.storyboard` | — | — |

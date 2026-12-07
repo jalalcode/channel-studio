@@ -4,11 +4,13 @@ import { STATIONS, STAGE_NAMES, STAGE_COLOR } from '../lib/stages'
 import { useAiIdeas, useCreateVideo, useMeta } from '../hooks/useApi'
 import { useUi } from '../store/ui'
 import KindPicker, { KindIcon, useKinds } from './KindPicker'
+import FormatPicker, { FormatShape, useFormats } from './FormatPicker'
 
 export default function VideoList({ videos }) {
   const [title, setTitle] = useState('')
-  const { selectedId, select, filter, setFilter, kind, setKind } = useUi()
+  const { selectedId, select, filter, setFilter, kind, setKind, format, setFormat } = useUi()
   const { byId } = useKinds()
+  const formatsById = useFormats().byId
   const { data: meta } = useMeta()
   const create = useCreateVideo()
   const ideas = useAiIdeas()
@@ -18,13 +20,14 @@ export default function VideoList({ videos }) {
     e.preventDefault()
     const t = title.trim()
     if (!t) return
-    create.mutate({ title: t, kind }, { onSuccess: () => setTitle('') })
+    create.mutate({ title: t, kind, format }, { onSuccess: () => setTitle('') })
   }
 
   return (
     <div className="card">
-      <div className="mb-3">
+      <div className="mb-3 grid gap-3">
         <KindPicker value={kind} onChange={setKind} />
+        <FormatPicker value={format} onChange={setFormat} />
       </div>
       <form onSubmit={submit} className="flex flex-wrap gap-2">
         <input
@@ -39,7 +42,7 @@ export default function VideoList({ videos }) {
       </form>
       <div className="mt-2 flex flex-wrap items-center gap-2">
         {meta?.ai_enabled && (
-          <button className="btn btn-ai" onClick={() => ideas.mutate(kind)} disabled={ideas.isPending}>
+          <button className="btn btn-ai" onClick={() => ideas.mutate({ kind, format })} disabled={ideas.isPending}>
             <Sparkles className="size-4" />
             {ideas.isPending ? 'المسوّق يفكّر…' : 'اقترح ٥ أفكار مع Claude'}
           </button>
@@ -81,6 +84,11 @@ export default function VideoList({ videos }) {
                     <span className="inline-flex items-center gap-1" style={{ color: byId[v.kind].accent }}>
                       <KindIcon name={byId[v.kind].icon} className="size-3.5" />
                       <span className="text-mute">{byId[v.kind].name}</span>
+                    </span>
+                  )}
+                  {formatsById[v.format] && v.format !== 'vertical' && (
+                    <span className="inline-flex items-center gap-1 text-mute" title={formatsById[v.format].name}>
+                      <FormatShape format={formatsById[v.format]} size={13} />
                     </span>
                   )}
                 </span>

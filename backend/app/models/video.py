@@ -6,7 +6,6 @@ from sqlmodel import Field, SQLModel
 
 # stage: 0 idea, 1 script, 2 approval, 3 voice, 4 render, 5 schedule, 6 scheduled
 STAGES = ["فكرة", "سكربت", "اعتماد", "صوت", "رندر", "جدولة", "مجدول"]
-PLATFORMS = ["TikTok", "YouTube Shorts", "Instagram Reels"]
 
 
 def _now() -> datetime:
@@ -24,6 +23,7 @@ class Video(SQLModel, table=True):
     created_at: datetime = Field(default_factory=_now)
     deleted: bool = False
     kind: str = "explainer"  # video template, see app/services/kinds.py
+    format: str = "vertical"  # frame size, see app/services/formats.py
 
     # generated media (paths relative to MEDIA_DIR)
     audio_path: str | None = None

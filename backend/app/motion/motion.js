@@ -274,6 +274,11 @@ window.setup = function (s) {
   // the template's mood: background tints and the paper colour of chips and captions
   const th = s.theme || {}
   ;['bg-1', 'bg-2', 'bg-3', 'paper'].forEach((k) => (th[k] ? root.setProperty('--' + k, th[k]) : root.removeProperty('--' + k)))
+  // the format: frame size and where the chip, the shots and the caption sit
+  const L = s.layout
+  const px = { w: 'width', h: 'height', lw: 'lw', lh: 'lh', 'chip-top': 'chip', 'scene-top': 'scene', 'scene-h': 'scene_h', 'caption-top': 'caption' }
+  Object.entries(px).forEach(([v, k]) => (L ? root.setProperty('--' + v, L[k] + 'px') : root.removeProperty('--' + v)))
+  L ? root.setProperty('--ls', L.scale) : root.removeProperty('--ls')
   const css = `@font-face{font-family:"Readex";font-weight:700;src:url("${s.fonts.bold}")}
     @font-face{font-family:"Readex";font-weight:500;src:url("${s.fonts.medium}")}`
   // setup may run again (the editor's live preview): replace what the last call built

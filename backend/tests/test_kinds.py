@@ -55,5 +55,6 @@ def test_old_database_gets_the_kind_column(tmp_path, monkeypatch):
 
     monkeypatch.setattr(dbmod, "engine", create_engine(f"sqlite:///{db}"))
     dbmod._add_missing_columns()
-    assert "kind" in {c["name"] for c in inspect(dbmod.engine).get_columns("video")}
+    cols = {c["name"] for c in inspect(dbmod.engine).get_columns("video")}
+    assert {"kind", "format"} <= cols
     assert sqlite3.connect(db).execute("SELECT kind FROM video").fetchone()[0] == "explainer"

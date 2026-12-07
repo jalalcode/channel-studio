@@ -4,6 +4,7 @@ from pydantic import BaseModel, Field
 class VideoCreate(BaseModel):
     title: str = Field(min_length=1, max_length=200)
     kind: str | None = None
+    format: str | None = None
 
 
 class VideoUpdate(BaseModel):
@@ -13,6 +14,7 @@ class VideoUpdate(BaseModel):
     plat: list[str] | None = None
     date: str | None = None
     kind: str | None = None
+    format: str | None = None
 
 
 class ScheduleIn(BaseModel):

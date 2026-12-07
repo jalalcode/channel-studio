@@ -63,11 +63,11 @@ async def ideas(rules: str, existing: list[str], kind: dict | None = None) -> li
     return out
 
 
-async def script(rules: str, title: str, seconds: int, kind: dict) -> str:
+async def script(rules: str, title: str, seconds: int, kind: dict, fmt: str = "عمودي 9:16") -> str:
     text = await _ask(
         "أنت وكيل الكاتب لقناة فيديوهات قصيرة.\n"
         f"قواعد القناة (CLAUDE.md):\n{rules}\n\n"
-        f"اكتب سكربت فيديو عمودي مدته {seconds} ثانية عن: «{title}».\n"
+        f"اكتب سكربت فيديو ({fmt}) مدته {seconds} ثانية عن: «{title}».\n"
         f"نوع الفيديو «{kind['name']}»: {kind['writer']}\n"
         "الصيغة: سطر لكل مشهد هكذا: مشهد N (من-إلىث): النص المنطوق | على الشاشة: كلمة أو كلمتان.\n"
         "ابدأ بخطاف قوي في أول ثانيتين واختم بجملة الختام. أعد السكربت فقط."
