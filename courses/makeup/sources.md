@@ -95,3 +95,18 @@
 - FDA — Cosmetics Safety Q&A: Shelf Life: https://www.fda.gov/cosmetics/resources-consumers-cosmetics/cosmetics-safety-qa-shelf-life
 
 ملاحظة الوحدة 5: أشكال الحواجب حسب الوجه، ومواضع الظلال والآيلاينر حسب العين، إرشادات من فناني المكياج تختلف تفاصيلها بين المصادر. أما تحذير الكحل والرصاص وقواعد سلامة الماسكارا فمن هيئة الغذاء والدواء الأمريكية.
+
+## 6.1 · 6.2 قوس كيوبيد والتحديد
+- [Charlotte Tilbury: How to define your Cupid's bow](https://www.charlottetilbury.com/us/secrets/how-to-define-cupids-bow)
+- [Makeup.com: Perfect Cupid's bow](https://www.makeup.com/makeup-tutorials/lips/perfect-cupids-bow)
+- [Maybelline: How to overline lips](https://www.maybelline.com.au/makeup-tips/lips/how-to-overline-lips): التحديد فوق الحافة عند القوس فقط، والزاويتان على الحافة.
+- [NIH Elements of Morphology: Lips](https://elementsofmorphology.nih.gov/anatomy-oral.shtml)
+
+## 6.3 لون أحمر الشفاه
+- [L'Oréal Paris: How to determine undertones](https://www.lorealparisusa.com/beauty-magazine/makeup/face-makeup/how-to-determine-undertones)
+- [FDA: Limiting lead in lipstick](https://www.fda.gov/cosmetics/products/limiting-lead-lipstick-and-other-cosmetics): توصية غير ملزمة بحد 10 أجزاء في المليون.
+- ملاحظة: جدول الألوان حسب الدرجة التحتية مأخوذ من إرشادات خبراء المكياج، لا من مصدر علمي، وهو نقطة بداية للتجربة.
+
+## 6.4 الثبات والعناية
+- [AAD: Heal dry, chapped lips](https://www.aad.org/public/everyday-care/skin-care-basics/dry/heal-dry-chapped-lips)
+- [FDA: Using cosmetics safely](https://www.fda.gov/cosmetics/resources-consumers-cosmetics/using-cosmetics-safely)
