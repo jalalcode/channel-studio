@@ -5,6 +5,8 @@ Providers, tried in order for TTS_PROVIDER=auto:
   2. edge-tts   (free Microsoft neural voices, needs internet)
   3. silent     (no voice; keeps the timing so the video can still be rendered)
 """
+import base64
+import json
 import logging
 from pathlib import Path
 
@@ -17,23 +19,90 @@ from app.services.script_parser import Scene
 log = logging.getLogger(__name__)
 
 
-async def _elevenlabs(text: str, out: Path) -> None:
+Word = dict  # {"w": word, "s": start seconds, "e": end seconds}
+
+
+def words_from_alignment(chars: list[str], starts: list[float], ends: list[float]) -> list[Word]:
+    """ElevenLabs gives one timestamp per character: join them into words."""
+    words: list[Word] = []
+    cur, s0, e0 = "", 0.0, 0.0
+    for ch, st, en in zip(chars, starts, ends):
+        if ch.isspace():
+            if cur:
+                words.append({"w": cur, "s": round(s0, 3), "e": round(e0, 3)})
+            cur = ""
+            continue
+        if not cur:
+            s0 = st
+        cur += ch
+        e0 = en
+    if cur:
+        words.append({"w": cur, "s": round(s0, 3), "e": round(e0, 3)})
+    return words
+
+
+def estimate_words(text: str, seconds: float) -> list[Word]:
+    """No timings from the voice: spread the words over the clip by their length."""
+    tokens = text.split()
+    if not tokens or seconds <= 0:
+        return []
+    total = sum(len(t) + 1 for t in tokens)
+    t, words = 0.0, []
+    for tok in tokens:
+        d = seconds * (len(tok) + 1) / total
+        words.append({"w": tok, "s": round(t, 3), "e": round(t + d, 3)})
+        t += d
+    return words
+
+
+async def _elevenlabs(text: str, out: Path) -> list[Word]:
     s = get_settings()
-    url = f"https://api.elevenlabs.io/v1/text-to-speech/{s.elevenlabs_voice_id}"
-    async with httpx.AsyncClient(timeout=60) as client:
+    url = f"https://api.elevenlabs.io/v1/text-to-speech/{s.elevenlabs_voice_id}/with-timestamps"
+    async with httpx.AsyncClient(timeout=90) as client:
         r = await client.post(
             url,
-            headers={"xi-api-key": s.elevenlabs_api_key, "accept": "audio/mpeg"},
+            headers={"xi-api-key": s.elevenlabs_api_key},
             json={"text": text, "model_id": s.elevenlabs_model},
         )
         r.raise_for_status()
-        out.write_bytes(r.content)
+    data = r.json()
+    out.write_bytes(base64.b64decode(data["audio_base64"]))
+    al = data.get("alignment") or data.get("normalized_alignment") or {}
+    return words_from_alignment(al.get("characters", []), al.get("character_start_times_seconds", []),
+                                al.get("character_end_times_seconds", []))
 
 
-async def _edge(text: str, out: Path) -> None:
+async def _edge(text: str, out: Path) -> list[Word]:
     import edge_tts
 
-    await edge_tts.Communicate(text, get_settings().edge_voice).save(str(out))
+    words: list[Word] = []
+    audio = bytearray()
+    comm = edge_tts.Communicate(text, get_settings().edge_voice, boundary="WordBoundary")
+    async for chunk in comm.stream():
+        if chunk["type"] == "audio":
+            audio.extend(chunk["data"])
+        elif chunk["type"] == "WordBoundary":
+            st = chunk["offset"] / 1e7  # 100 ns units
+            words.append({"w": chunk["text"], "s": round(st, 3), "e": round(st + chunk["duration"] / 1e7, 3)})
+    out.write_bytes(bytes(audio))
+    return words
+
+
+def words_path(clip: Path) -> Path:
+    return clip.with_suffix(".json")
+
+
+def load_words(clip: Path, text: str, seconds: float) -> list[Word]:
+    """Timings saved with the clip, or an estimate (older clips, silent voice)."""
+    p = words_path(clip)
+    if p.exists():
+        try:
+            words = json.loads(p.read_text(encoding="utf-8"))
+            if words:
+                return words
+        except (ValueError, OSError):
+            pass
+    return estimate_words(text, seconds)
 
 
 def provider_chain() -> list[str]:
@@ -65,15 +134,18 @@ async def synthesize_scenes(scenes: list[Scene], folder: Path, progress=None) ->
         out = folder / f"scene_{i:02d}.mp3"
         while True:
             try:
+                words: list[Word] = []
                 if used == "silent" or not scene.narration:
                     media_tools.silence(out, estimate_seconds(scene))
                 elif used == "elevenlabs":
-                    await _elevenlabs(scene.narration, out)
+                    words = await _elevenlabs(scene.narration, out)
                 elif used == "edge":
-                    await _edge(scene.narration, out)
+                    words = await _edge(scene.narration, out)
                 else:
                     raise ValueError(f"unknown TTS provider {used}")
                 media_tools.duration(out)  # validates the file
+                if words:
+                    words_path(out).write_text(json.dumps(words, ensure_ascii=False), encoding="utf-8")
                 break
             except Exception as exc:  # fall back to the next provider
                 log.warning("TTS provider %s failed: %s", used, exc)

@@ -9,8 +9,11 @@
 المتطلبات: Python 3.12 و[uv](https://docs.astral.sh/uv/) وNode 20+ و**ffmpeg** في PATH.
 
 ```bash
-cd backend && cp .env.example .env && uv sync && uv run uvicorn main:app --reload
+cd backend && cp .env.example .env && uv sync && uv run playwright install chromium && uv run uvicorn main:app --reload
 ```
+
+`playwright install chromium` مرة واحدة فقط: الفيديو المتحرك يُرسم إطارًا إطارًا داخل متصفح Chromium.
+بدونه يولّد التطبيق الفيديو الكلاسيكي (صورة ثابتة لكل مشهد).
 
 ```bash
 cd frontend && npm install && npm run dev

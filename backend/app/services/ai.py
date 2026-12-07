@@ -15,13 +15,16 @@ def _client() -> anthropic.AsyncAnthropic:
     return anthropic.AsyncAnthropic(api_key=s.anthropic_api_key or None)
 
 
-async def _ask(prompt: str, max_tokens: int = 4000) -> str:
+async def _ask(prompt: str, max_tokens: int = 4000, schema: dict | None = None) -> str:
     s = get_settings()
+    output_config: dict = {"effort": "low"}
+    if schema:
+        output_config["format"] = {"type": "json_schema", "schema": schema}
     try:
         msg = await _client().beta.messages.create(
             model=s.claude_model,
             max_tokens=max_tokens,
-            output_config={"effort": "low"},
+            output_config=output_config,
             betas=["server-side-fallback-2026-07-01"],
             fallbacks="default",
             messages=[{"role": "user", "content": prompt}],
@@ -70,3 +73,39 @@ async def script(rules: str, title: str, seconds: int) -> str:
     if not text:
         raise AppError("ai_empty", "ما قدر الكاتب يكمل الآن", 502)
     return text
+
+
+async def storyboard(rules: str, narrations: list[str], icons: list[str], schema: dict) -> list[dict]:
+    """Claude splits each scene into beats (the app sanitizes whatever comes back)."""
+    blocks = []
+    for i, text in enumerate(narrations):
+        numbered = " ".join(f"{k}:{w}" for k, w in enumerate(text.split()))
+        blocks.append(f"مشهد {i + 1}: {numbered}")
+    text = await _ask(
+        "أنت مصمم موشن جرافيك لفيديوهات قصيرة عمودية (نصوص متحركة على خلفية داكنة، تتغير الصورة مع الكلام).\n"
+        f"قواعد القناة:\n{rules}\n\n"
+        "هذه مشاهد السكربت، وكل كلمة منطوقة مسبوقة برقمها داخل مشهدها:\n" + "\n".join(blocks) + "\n\n"
+        "لكل مشهد أعد section (اسم قسم من كلمة أو كلمتين يتكرر للمشاهد المتتالية من نفس الفكرة، يظهر شارة أعلى الشاشة) "
+        "و beats: لقطات تتبدل مع الكلام، لقطة كل 3 إلى 6 كلمات تقريبًا. "
+        "word = رقم الكلمة التي تبدأ عندها اللقطة (الأولى دائمًا 0، والأرقام تصاعدية).\n"
+        "أنواع اللقطة:\n"
+        "- title: العبارة المنطوقة مختصرة بخط كبير (text) وكلمة منها تُلوّن (accent).\n"
+        "- icon: بلاطة تطبيق بأيقونة (icon من القائمة) وعنوان تحتها (text).\n"
+        "- checklist: عنوان (text) و3 إلى 6 عناصر قصيرة (items) تُعلَّم واحدًا واحدًا.\n"
+        "- comment: صندوق تعليق: عنوان صغير (label) ونص يُكتب حرفًا حرفًا (text).\n"
+        "- window: نافذة برنامج: اسمها (label) و2 إلى 4 أسطر (items).\n"
+        "- waveform: موجة صوت متحركة وجملة تحتها (text).\n"
+        "- notes: 2 أو 3 ملاحظات قصيرة مائلة (items) وعنوان (text).\n"
+        "- stat: رقم بارز (value مثل 3 أو 90%) ووصف قصير (text).\n"
+        f"أسماء الأيقونات المسموحة: {', '.join(icons)}.\n"
+        "اجعل title هو الغالب، ونوّع بالبقية حين يناسب المعنى (قائمة لما يُعدّد، رقم لما فيه رقم، أيقونة لأداة أو شيء). "
+        "لا تكرر نفس النوع غير title في لقطتين متتاليتين. النصوص قصيرة جدًا (أقل من 6 كلمات) وبنفس لهجة السكربت. "
+        "أعد JSON فقط.",
+        8000,
+        schema,
+    )
+    try:
+        data = json.loads(text)
+    except json.JSONDecodeError as exc:
+        raise AppError("ai_empty", "ما قدر المصمم يكمل الآن", 502) from exc
+    return data.get("scenes", []) if isinstance(data, dict) else []
