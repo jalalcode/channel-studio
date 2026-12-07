@@ -27,14 +27,26 @@ def font(weight: str, size: int) -> ImageFont.FreeTypeFont:
     return ImageFont.truetype(str(path), size, layout_engine=engine)
 
 
+@lru_cache
+def _reshaper():
+    import arabic_reshaper
+    from arabic_reshaper.ligatures import LIGATURES
+
+    # Only the lam-alef ligatures: the bundled fonts carry presentation forms for those
+    # (scripts/add_presentation_forms.py) and not for the decorative ones (ﷲ, ﷺ…).
+    lam_alef = {"ARABIC LIGATURE LAM WITH ALEF", "ARABIC LIGATURE LAM WITH ALEF WITH HAMZA ABOVE",
+                "ARABIC LIGATURE LAM WITH ALEF WITH HAMZA BELOW", "ARABIC LIGATURE LAM WITH ALEF WITH MADDA ABOVE"}
+    config = {name: name in lam_alef for name, _ in LIGATURES}
+    return arabic_reshaper.ArabicReshaper(configuration=config)
+
+
 def _visual(text: str) -> str:
-    """Without raqm, shape and reorder Arabic ourselves."""
+    """Without raqm (the usual Windows Pillow), shape and reorder Arabic ourselves."""
     if RAQM:
         return text
-    import arabic_reshaper
     from bidi.algorithm import get_display
 
-    return get_display(arabic_reshaper.reshape(text))
+    return get_display(_reshaper().reshape(text))
 
 
 def _kw() -> dict:
