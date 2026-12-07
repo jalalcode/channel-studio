@@ -280,10 +280,33 @@ function poseCaption(t) {
   cap.style.opacity = clamp(k * 2) * (1 - prog(t, sc.end - 0.1, 0.1))
 }
 
+// ---------- drama subtitle ----------
+// The whole line, English above Arabic; the spoken Arabic word is lightly coloured.
+function poseSubtitle(t) {
+  const caps = story.captions
+  let i = caps.findIndex((s) => t < s.end)
+  if (i < 0) i = caps.length - 1
+  const sc = caps[i]
+  const box = $('#subtitle')
+  if (box.dataset.key !== String(i)) {
+    box.dataset.key = String(i)
+    box.querySelector('.en').textContent = sc.line_en || ''
+    const words = sc.words.length ? sc.words.map((w) => w.w) : (sc.line || '').split(/\s+/)
+    box.querySelector('.ar').innerHTML = words.map((w) => `<span>${esc(w)}</span>`).join(' ')
+  }
+  const spans = box.querySelectorAll('.ar span')
+  const cur = sc.words.findIndex((w) => t >= w.s && t < w.e)
+  spans.forEach((sp, k) => sp.classList.toggle('on', k === cur))
+  const first = sc.words.length ? sc.words[0].s : sc.start
+  const k = easeOut(prog(t, Math.max(sc.start, first - 0.15), 0.25))
+  box.style.opacity = k * (1 - prog(t, sc.end - 0.15, 0.15))
+  box.style.transform = `translateX(-50%) translateY(${lerp(16, 0, k)}px)`
+}
+
 // ---------- footage ----------
 // Scene i shows on layer i % 2; the next scene fades in over the last XFADE seconds,
 // and every clip slowly zooms (in on even scenes, out on odd ones) for a moving camera.
-const XFADE = 0.35
+let XFADE = 0.35 // drama: 0.2, nearly a cut
 const layers = () => [$('#fa'), $('#fb')]
 function frameSrc(bg, lt) {
   if (bg.kind === 'image') return bg.src
@@ -354,6 +377,12 @@ window.setup = function (s) {
     @font-face{font-family:"Readex";font-weight:500;src:url("${s.fonts.medium}")}`
   document.head.appendChild(el('style', '', css))
   const stage = $('#stage')
+  if (s.mode === 'drama') {
+    document.body.classList.add('drama', 'has-footage')
+    XFADE = 0.2
+    $('#watermark').textContent = s.watermark || ''
+    return document.fonts.ready.then(() => document.fonts.load('700 40px Readex')).then(() => true)
+  }
   s.captions.forEach((c) => { c.groups = groupWords(c.words) })
   if (s.captions.some((c) => c.bg)) document.body.classList.add('has-footage')
   // a section keeps its number and start time across consecutive scenes
@@ -375,6 +404,11 @@ window.setup = function (s) {
 }
 
 window.renderAt = function (t) {
+  if (story.mode === 'drama') {
+    poseSubtitle(t)
+    const pending = poseFootage(t)
+    return pending.length ? Promise.all(pending).then(() => true) : true
+  }
   const scenes = story.shots
   let idx = scenes.findIndex((s) => t < s.end)
   if (idx < 0) idx = scenes.length - 1

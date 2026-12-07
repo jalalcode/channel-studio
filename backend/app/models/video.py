@@ -16,6 +16,7 @@ def _now() -> datetime:
 class Video(SQLModel, table=True):
     id: str = Field(default_factory=lambda: uuid4().hex[:10], primary_key=True)
     title: str
+    kind: str = "motion"  # motion (narrated motion graphics) | drama (AI historical drama)
     stage: int = 0
     script: str = ""
     checks: list[bool] = Field(default_factory=lambda: [False, False, False], sa_column=Column(JSON))
@@ -32,6 +33,7 @@ class Video(SQLModel, table=True):
     video_hash: str | None = None
     video_duration: float | None = None
     video_approved: bool = False
+    animate: bool = False  # drama: turn the AI stills into AI video clips (costs more)
 
     # background job (voice or render)
     job_kind: str | None = None

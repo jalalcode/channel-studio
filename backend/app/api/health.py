@@ -42,6 +42,7 @@ def meta():
         "video_style": s.video_style,
         "motion_available": motion_ok,
         "motion_hint": motion_hint,
+        "fal_enabled": bool(s.fal_key),
         "stages": STAGES,
         "platforms": PLATFORMS,
     })

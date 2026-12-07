@@ -1,11 +1,12 @@
 import { useState } from 'react'
-import { Sparkles } from 'lucide-react'
+import { Sparkles, Clapperboard, Crown } from 'lucide-react'
 import { STATIONS, STAGE_NAMES, STAGE_COLOR } from '../lib/stages'
 import { useAiIdeas, useCreateVideo, useMeta } from '../hooks/useApi'
 import { useUi } from '../store/ui'
 
 export default function VideoList({ videos }) {
   const [title, setTitle] = useState('')
+  const [kind, setKind] = useState('motion')
   const { selectedId, select, filter, setFilter } = useUi()
   const { data: meta } = useMeta()
   const create = useCreateVideo()
@@ -16,16 +17,33 @@ export default function VideoList({ videos }) {
     e.preventDefault()
     const t = title.trim()
     if (!t) return
-    create.mutate(t, { onSuccess: () => setTitle('') })
+    create.mutate({ title: t, kind }, { onSuccess: () => setTitle('') })
   }
 
   return (
     <div className="card">
+      <div className="mb-2 flex gap-1.5" role="radiogroup" aria-label="نوع الفيديو">
+        {[
+          ['motion', 'موشن غرافيك', Clapperboard],
+          ['drama', 'دراما تاريخية', Crown],
+        ].map(([k, label, Icon]) => (
+          <button
+            key={k}
+            type="button"
+            role="radio"
+            aria-checked={kind === k}
+            onClick={() => setKind(k)}
+            className={`btn min-h-9 flex-1 text-sm ${kind === k ? 'border-ember text-ember' : 'text-mute'}`}
+          >
+            <Icon className="size-4" /> {label}
+          </button>
+        ))}
+      </div>
       <form onSubmit={submit} className="flex flex-wrap gap-2">
         <input
           value={title}
           onChange={(e) => setTitle(e.target.value)}
-          placeholder="فكرة فيديو جديدة…"
+          placeholder={kind === 'drama' ? 'قصة تاريخية… مثلًا: يوم فتح الأندلس' : 'فكرة فيديو جديدة…'}
           aria-label="فكرة فيديو جديدة"
           autoComplete="off"
           className="flex-[1_1_180px]"
@@ -61,7 +79,10 @@ export default function VideoList({ videos }) {
                 v.id === selectedId ? 'border-ember shadow-[inset_-3px_0_0_var(--ember)]' : ''
               }`}
             >
-              <span className="font-semibold">{v.title}</span>
+              <span className="flex items-center gap-2 font-semibold">
+                {v.kind === 'drama' && <Crown className="size-4 flex-none text-amber" aria-label="دراما" />}
+                {v.title}
+              </span>
               <span className="grid grid-cols-6 gap-[3px]">
                 {STATIONS.map((_, i) => (
                   <i key={i} className={`h-[5px] rounded-[3px] ${i < v.stage || v.stage === 6 ? 'bg-amber' : 'bg-line'}`} />

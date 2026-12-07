@@ -55,9 +55,9 @@ def estimate_words(text: str, seconds: float) -> list[Word]:
     return words
 
 
-async def _elevenlabs(text: str, out: Path) -> list[Word]:
+async def _elevenlabs(text: str, out: Path, voice_id: str | None = None) -> list[Word]:
     s = get_settings()
-    url = f"https://api.elevenlabs.io/v1/text-to-speech/{s.elevenlabs_voice_id}/with-timestamps"
+    url = f"https://api.elevenlabs.io/v1/text-to-speech/{voice_id or s.elevenlabs_voice_id}/with-timestamps"
     async with httpx.AsyncClient(timeout=90) as client:
         r = await client.post(
             url,
@@ -72,12 +72,12 @@ async def _elevenlabs(text: str, out: Path) -> list[Word]:
                                 al.get("character_end_times_seconds", []))
 
 
-async def _edge(text: str, out: Path) -> list[Word]:
+async def _edge(text: str, out: Path, voice: str | None = None) -> list[Word]:
     import edge_tts
 
     words: list[Word] = []
     audio = bytearray()
-    comm = edge_tts.Communicate(text, get_settings().edge_voice, boundary="WordBoundary")
+    comm = edge_tts.Communicate(text, voice or get_settings().edge_voice, boundary="WordBoundary")
     async for chunk in comm.stream():
         if chunk["type"] == "audio":
             audio.extend(chunk["data"])
@@ -124,23 +124,31 @@ def estimate_seconds(scene: Scene) -> float:
     return max(scene.planned, words / 2.4 + 0.4, 1.5)
 
 
-async def synthesize_scenes(scenes: list[Scene], folder: Path, progress=None) -> tuple[list[Path], str]:
-    """Write scene_XX.mp3 files into folder. Returns (paths, provider used)."""
+def narrator_voice() -> dict:
+    s = get_settings()
+    return {"elevenlabs": s.elevenlabs_voice_id, "edge": s.edge_voice}
+
+
+async def synthesize_scenes(scenes: list[Scene], folder: Path, progress=None,
+                            voices: list[dict] | None = None) -> tuple[list[Path], str]:
+    """Write scene_XX.mp3 files into folder. Returns (paths, provider used).
+    `voices` gives one {elevenlabs, edge} voice per scene (drama characters); default: the narrator."""
     folder.mkdir(parents=True, exist_ok=True)
     chain = provider_chain()
     used = chain[0]
     paths: list[Path] = []
     for i, scene in enumerate(scenes):
         out = folder / f"scene_{i:02d}.mp3"
+        voice = voices[i] if voices and i < len(voices) else {}
         while True:
             try:
                 words: list[Word] = []
                 if used == "silent" or not scene.narration:
                     media_tools.silence(out, estimate_seconds(scene))
                 elif used == "elevenlabs":
-                    words = await _elevenlabs(scene.narration, out)
+                    words = await _elevenlabs(scene.narration, out, voice.get("elevenlabs"))
                 elif used == "edge":
-                    words = await _edge(scene.narration, out)
+                    words = await _edge(scene.narration, out, voice.get("edge"))
                 else:
                     raise ValueError(f"unknown TTS provider {used}")
                 media_tools.duration(out)  # validates the file

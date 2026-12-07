@@ -76,10 +76,21 @@ export default function VideoDetail({ video: v, videos }) {
         readOnly={locked}
         value={script}
         onChange={(e) => setScript(e.target.value)}
-        placeholder="مشهد 1 (0-2ث): الخطاف… | على الشاشة: كلمة"
+        placeholder={v.kind === 'drama' ? 'لقطة 1 [قريبة] الملك: ماذا تفعلون؟ | EN: What are you doing? | صورة: … | حركة: …' : 'مشهد 1 (0-2ث): الخطاف… | على الشاشة: كلمة'}
         className={locked ? 'opacity-80' : ''}
+        dir="auto"
       />
-      <p className="note mt-1">سطر لكل مشهد: «مشهد N (من-إلىث): النص المنطوق | على الشاشة: كلمة مفتاحية».</p>
+      {v.kind === 'drama' ? (
+        <div className="note mt-1 space-y-0.5">
+          <p>سطر «الأسلوب:» و«المكان:» بالإنجليزية، ثم سطر لكل شخصية: «الشخصية الاسم: وصف ثابت بالإنجليزية | صوت: رجل كبير / رجل شاب / امرأة / طفل».</p>
+          <p>ثم سطر لكل لقطة: «لقطة N [واسعة/متوسطة/قريبة] المتكلم أو الراوي: الجملة | EN: الترجمة | صورة: ما يظهر | حركة: ما يتحرك | مع: من في الصورة».</p>
+          {v.drama?.problems?.map((p) => (
+            <p key={p} className="border-s-[3px] border-ember ps-2 text-ember">{p}</p>
+          ))}
+        </div>
+      ) : (
+        <p className="note mt-1">سطر لكل مشهد: «مشهد N (من-إلىث): النص المنطوق | على الشاشة: كلمة مفتاحية».</p>
+      )}
     </div>
   )
 }

@@ -6,7 +6,7 @@ from sqlmodel import Session, col, select
 from app.core.responses import AppError
 from app.models import Video
 from app.models.video import PLATFORMS, STAGES
-from app.services import jobs, studio, texts
+from app.services import drama, drama_media, fal, jobs, studio, texts
 
 
 def to_dict(v: Video) -> dict[str, Any]:
@@ -20,7 +20,16 @@ def to_dict(v: Video) -> dict[str, Any]:
         "video_duration": v.video_duration,
         "video_approved": v.video_approved,
         "job": {"kind": v.job_kind, "status": v.job_status, "progress": round(v.job_progress, 3), "message": v.job_message},
+        "kind": v.kind,
+        "animate": v.animate,
+        "drama": _drama_info(v) if v.kind == "drama" else None,
     }
+
+
+def _drama_info(v: Video) -> dict:
+    d = drama.parse(v.script)
+    return {"shots": len(d.shots), "characters": sorted(d.characters), "problems": drama.problems(d) if v.script.strip() else [],
+            "cost": drama_media.estimate(d), "fal": fal.enabled()}
 
 
 def list_videos(s: Session) -> list[Video]:
@@ -46,8 +55,8 @@ def _not_busy(v: Video) -> None:
         raise AppError("busy", "انتظر حتى ينتهي التوليد الجاري")
 
 
-def create(s: Session, title: str) -> Video:
-    return _save(s, Video(title=title.strip()))
+def create(s: Session, title: str, kind: str = "motion") -> Video:
+    return _save(s, Video(title=title.strip(), kind=kind if kind in ("motion", "drama") else "motion"))
 
 
 def update(s: Session, v: Video, data: dict[str, Any]) -> Video:
@@ -55,6 +64,14 @@ def update(s: Session, v: Video, data: dict[str, Any]) -> Video:
         _not_busy(v)
         v.script = data["script"]
         _invalidate_media(v)
+    if data.get("animate") is not None and bool(data["animate"]) != v.animate:
+        _not_busy(v)
+        v.animate = bool(data["animate"])
+        # the voice still fits; the video must be made again with (or without) the moving clips
+        v.video_path = v.video_hash = v.video_duration = None
+        v.video_approved = False
+        if v.stage >= 5:
+            v.stage = 4
     if data.get("title") is not None:
         v.title = data["title"].strip()
     if data.get("checks") is not None:
@@ -86,7 +103,8 @@ def set_script(s: Session, v: Video, script: str) -> Video:
 
 def use_template(s: Session, v: Video) -> Video:
     if not v.script.strip():
-        v.script = texts.template_script(studio.get_studio(s), v.title)
+        st = studio.get_studio(s)
+        v.script = texts.drama_template(st, v.title) if v.kind == "drama" else texts.template_script(st, v.title)
     v.stage = max(v.stage, 1)
     return _save(s, v)
 
@@ -96,6 +114,8 @@ def advance(s: Session, v: Video) -> Video:
     st = v.stage
     if st in (0, 1) and not v.script.strip():
         raise AppError("script_required", "اكتب السكربت أولًا")
+    if st in (0, 1) and v.kind == "drama" and (probs := drama.problems(drama.parse(v.script))):
+        raise AppError("drama_script", " ".join(probs))
     if st == 2 and not all(v.checks):
         raise AppError("checks_required", "أكمل بنود الاعتماد الثلاثة")
     if st == 3 and not v.audio_path:

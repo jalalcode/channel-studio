@@ -1,0 +1,224 @@
+"""Historical drama videos: script format, voices, fal.ai client, media cache and the full pipeline."""
+import asyncio
+import json
+import subprocess
+import time
+
+import httpx
+import pytest
+
+from app.core.config import get_settings
+from app.services import drama, drama_media, fal, texts
+
+SCRIPT = """الأسلوب: cinematic photorealistic, ancient city
+المكان: a palace courtyard
+الشخصية الملك: old man, grey beard, golden crown | صوت: رجل كبير
+الشخصية الملكة: woman in her 40s, dark hair, blue robe | صوت: امرأة
+لقطة 1 [واسعة] الراوي: في ذلك اليوم | EN: That day | صورة: the courtyard at dawn | حركة: slow push in
+لقطة 2 [قريبة] الملك: ماذا تفعلون؟ | EN: What are you doing? | صورة: king pointing | حركة: points | مع: الملك، الملكة
+لقطة ٣ الملكة: لا شيء يا مولاي | EN: Nothing, my lord | صورة: queen bowing
+"""
+
+
+def data(r):
+    return r.json()
+
+
+def test_parse_reads_characters_shots_and_cast():
+    d = drama.parse(SCRIPT)
+    assert d.style.startswith("cinematic") and d.place == "a palace courtyard"
+    assert list(d.characters) == ["الملك", "الملكة"]
+    assert [s.speaker for s in d.shots] == [drama.NARRATOR, "الملك", "الملكة"]
+    assert d.shots[1].line == "ماذا تفعلون؟" and d.shots[1].line_en == "What are you doing?"
+    assert d.shots[1].cast == ["الملك", "الملكة"]
+    assert d.shots[0].cast == [] and d.shots[2].cast == ["الملكة"]
+    assert d.shots[0].framing == "wide establishing shot"
+    assert drama.problems(d) == []
+    assert drama.is_drama_script(SCRIPT) and not drama.is_drama_script("مشهد 1 (0-2ث): نص")
+
+
+def test_problems_name_missing_characters():
+    d = drama.parse("لقطة 1 الوزير: كلام")
+    assert "الوزير" in drama.problems(d)[0]
+    assert drama.problems(drama.parse("")) and drama.problems(drama.parse(""))[0].startswith("لا توجد لقطات")
+
+
+def test_each_character_gets_its_own_voice():
+    d = drama.parse(SCRIPT)
+    narrator = {"elevenlabs": "NARR", "edge": "ar-SA-HamedNeural"}
+    voices = drama.cast_voices(d, narrator)
+    assert voices[0] == narrator
+    assert voices[1]["edge"] != narrator["edge"] and voices[1]["edge"] in drama.EDGE["old_man"]
+    assert voices[2]["edge"] in drama.EDGE["woman"] and voices[2]["elevenlabs"] in drama.ELEVEN["woman"]
+    d2 = drama.parse("الشخصية أ: x | صوت: pNInz6obpgDQGcFmaJgB\nلقطة 1 أ: كلام")
+    assert drama.cast_voices(d2, narrator)[0]["elevenlabs"] == "pNInz6obpgDQGcFmaJgB"
+
+
+def test_prompts_carry_the_character_looks():
+    d = drama.parse(SCRIPT)
+    p = drama.shot_prompt(d, d.shots[1])
+    assert "grey beard" in p and "blue robe" in p and "reference images" in p and "a palace courtyard" in p
+    assert "reference images" not in drama.shot_prompt(d, d.shots[0])
+
+
+def test_template_is_a_valid_drama():
+    d = drama.parse(texts.drama_template({}, "عنوان"))
+    assert len(d.shots) == 5 and not drama.problems(d)
+
+
+def test_estimate_counts_portraits_shots_and_clips(monkeypatch):
+    s = get_settings()
+    monkeypatch.setattr(s, "fal_image_cost", 0.04)
+    monkeypatch.setattr(s, "fal_video_cost", 0.25)
+    est = drama_media.estimate(drama.parse(SCRIPT), [3.0, 4.0, 7.0], animate=True)
+    assert est["images"] == round((2 + 3) * 0.04, 2)  # 2 characters in frame + 3 shots
+    assert est["video"] == 1.0  # 5 s + 5 s + 10 s clips
+    assert est["total"] == round(est["images"] + 1.0, 2)
+
+
+def test_fal_client_sends_refs_and_waits_for_the_queue(tmp_path, monkeypatch):
+    from PIL import Image
+
+    ref = tmp_path / "ref.png"
+    Image.new("RGB", (64, 64), (200, 50, 50)).save(ref)
+    calls = []
+    polls = {"n": 0}
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        calls.append((req.method, str(req.url), req.headers.get("authorization"),
+                      json.loads(req.content) if req.content else None))
+        url = str(req.url)
+        if req.method == "POST":
+            return httpx.Response(200, json={"request_id": "r1", "status_url": "https://queue.fal.run/m/requests/r1/status",
+                                             "response_url": "https://queue.fal.run/m/requests/r1"})
+        if url.endswith("/status"):
+            polls["n"] += 1
+            return httpx.Response(200, json={"status": "IN_PROGRESS" if polls["n"] < 2 else "COMPLETED"})
+        if url.endswith("/requests/r1"):
+            return httpx.Response(200, json={"images": [{"url": "https://cdn.test/a.jpg"}]})
+        return httpx.Response(200, content=b"JPEGDATA")
+
+    real = httpx.AsyncClient
+    monkeypatch.setattr(fal.httpx, "AsyncClient", lambda **kw: real(transport=httpx.MockTransport(handler), **kw))
+    monkeypatch.setattr(fal, "POLL_EVERY", 0.01)
+    s = get_settings()
+    monkeypatch.setattr(s, "fal_key", "k-123")
+    out = asyncio.run(fal.image("a king", tmp_path / "shot.jpg", [ref]))
+    assert out.read_bytes() == b"JPEGDATA"
+    method, url, auth, body = calls[0]
+    assert url == f"https://queue.fal.run/{s.fal_edit_model}" and auth == "Key k-123"
+    assert body["prompt"] == "a king" and body["aspect_ratio"] == "9:16"
+    assert body["image_urls"][0].startswith("data:image/jpeg;base64,")
+
+
+def test_fal_reports_a_bad_key(monkeypatch, tmp_path):
+    real = httpx.AsyncClient
+    monkeypatch.setattr(fal.httpx, "AsyncClient",
+                        lambda **kw: real(transport=httpx.MockTransport(lambda r: httpx.Response(401)), **kw))
+    monkeypatch.setattr(get_settings(), "fal_key", "bad")
+    with pytest.raises(fal.FalError, match="غير صالح"):
+        asyncio.run(fal.image("x", tmp_path / "x.jpg"))
+
+
+def _test_clip(path):
+    subprocess.run([get_settings().ffmpeg_bin, "-loglevel", "error", "-y", "-f", "lavfi", "-i",
+                    "testsrc2=s=540x960:d=1", "-pix_fmt", "yuv420p", str(path)], check=True)
+    return path
+
+
+def test_media_is_cached_and_animated(tmp_path, monkeypatch):
+    from PIL import Image
+
+    made = {"image": [], "video": []}
+
+    async def fake_image(prompt, dest, refs=None, aspect="9:16"):
+        made["image"].append((dest.name, [r.name for r in refs or []]))
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        Image.new("RGB", (90, 160), (90, 60, 40)).save(dest)
+        return dest
+
+    async def fake_video(prompt, still, dest, seconds):
+        made["video"].append(dest.name)
+        return _test_clip(dest)
+
+    monkeypatch.setattr(get_settings(), "fal_key", "k")
+    monkeypatch.setattr(fal, "image", fake_image)
+    monkeypatch.setattr(fal, "video", fake_video)
+    d = drama.parse(SCRIPT)
+    noop = lambda p, stage: None  # noqa: E731
+    bgs, notes = asyncio.run(drama_media.make(d, tmp_path, [2.0, 2.0, 2.0], False, noop))
+    assert notes == [] and [b["kind"] for b in bgs] == ["image"] * 3
+    assert len(made["image"]) == 2 + 3  # portraits, then shots
+    shot2 = [m for m in made["image"] if m[0].startswith("shot_01")][0]
+    assert len(shot2[1]) == 2  # both portraits sent as references
+
+    made["image"].clear()
+    bgs, _ = asyncio.run(drama_media.make(d, tmp_path, [2.0, 2.0, 2.0], True, noop))
+    assert made["image"] == []  # everything cached: nothing paid twice
+    assert len(made["video"]) == 3 and all(b["kind"] == "frames" for b in bgs)
+
+    d.shots[2].image = "queen walking away"  # one shot changes -> only it is redone
+    made["video"].clear()
+    asyncio.run(drama_media.make(d, tmp_path, [2.0, 2.0, 2.0], True, noop))
+    assert [m[0][:7] for m in made["image"]] == ["shot_02"] and len(made["video"]) == 1
+
+
+def test_missing_columns_are_added_to_an_old_database(tmp_path, monkeypatch):
+    from sqlalchemy import create_engine, inspect, text
+
+    from app.core import db
+
+    old = create_engine(f"sqlite:///{tmp_path}/old.db")
+    with old.begin() as c:
+        c.execute(text("CREATE TABLE video (id VARCHAR PRIMARY KEY, title VARCHAR)"))
+        c.execute(text("INSERT INTO video VALUES ('a', 't')"))
+    monkeypatch.setattr(db, "engine", old)
+    db._add_missing_columns()
+    cols = {c["name"] for c in inspect(old).get_columns("video")}
+    assert {"kind", "animate"} <= cols
+    with old.connect() as c:
+        assert c.execute(text("SELECT kind, animate FROM video")).one() == ("motion", 0)
+
+
+def _motion_ready() -> bool:
+    from app.motion.render import available
+
+    return available()[0]
+
+
+def wait_job(client, vid, timeout=240):
+    end = time.time() + timeout
+    while time.time() < end:
+        v = data(client.get(f"/api/videos/{vid}"))["data"]
+        if v["job"]["status"] != "running":
+            return v
+        time.sleep(0.3)
+    raise AssertionError("job did not finish")
+
+
+@pytest.mark.skipif(not _motion_ready(), reason="Chromium for Playwright is not installed")
+def test_drama_pipeline_with_placeholder_pictures(client, monkeypatch):
+    monkeypatch.setattr(get_settings(), "fal_key", "")
+    v = data(client.post("/api/videos", json={"title": "قصة الملك", "kind": "drama"}))["data"]
+    assert v["kind"] == "drama" and v["drama"]["shots"] == 0
+    vid = v["id"]
+    v = data(client.post(f"/api/videos/{vid}/template"))["data"]
+    assert v["drama"]["shots"] == 5 and v["drama"]["problems"] == [] and v["drama"]["cost"]["images"] > 0
+    bad = data(client.patch(f"/api/videos/{vid}", json={"script": v["script"] + "\nلقطة 9 الوزير: كلام"}))["data"]
+    assert "الوزير" in bad["drama"]["problems"][0]
+    assert data(client.post(f"/api/videos/{vid}/advance"))["error"] == "drama_script"
+    client.patch(f"/api/videos/{vid}", json={"script": v["script"]})
+    client.post(f"/api/videos/{vid}/advance")
+    client.patch(f"/api/videos/{vid}", json={"checks": [True, True, True]})
+    client.post(f"/api/videos/{vid}/advance")
+    data(client.post(f"/api/videos/{vid}/voice"))
+    assert wait_job(client, vid)["job"]["status"] == "done"
+    client.post(f"/api/videos/{vid}/advance")
+    data(client.post(f"/api/videos/{vid}/render"))
+    v = wait_job(client, vid)
+    assert v["job"]["status"] == "done", v["job"]
+    assert "FAL_KEY" in (v["job"]["message"] or "")
+    assert v["video_url"] and v["video_duration"] > 5
+    # turning animation on keeps the voice and asks for a new video
+    v = data(client.patch(f"/api/videos/{vid}", json={"animate": True}))["data"]
+    assert v["animate"] and v["video_url"] is None and v["audio_url"] and v["stage"] == 4

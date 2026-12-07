@@ -50,6 +50,22 @@
    وإلا حلقة مولّدة بـ `aevalsrc` في `media/sound/`) مع `sidechaincompress` تحت الصوت وتلاشٍ في البداية والنهاية،
    + «ووش» (`anoisesrc` مفلتر) يبلغ ذروته عند بداية كل لقطة. كل ذلك بـ ffmpeg فقط، ثم يُمرَّر الناتج لـ `render_frames`.
 
+### الدراما التاريخية (`Video.kind == "drama"`)
+- **السكربت** (`app/services/drama.py`): نص قابل للتعديل يُحلَّل بـ `parse` إلى `Drama(style, place, characters, shots)`.
+  `problems` يرجع ما يمنع التوليد (لا لقطات، متكلم بلا سطر «الشخصية»)، ويمنع `advance` من مرحلة السكربت.
+  `Drama.scenes()` يحوّل اللقطات إلى `Scene` فيعمل كود الصوت والتوقيت كما هو.
+- **الأصوات**: `cast_voices` يعطي كل شخصية صوتًا مختلفًا (edge-tts عربي وأصوات ElevenLabs الجاهزة حسب «رجل كبير/شاب/امرأة/طفل»،
+  أو رقم صوت ElevenLabs مباشرة)، ويمرّرها `jobs._ensure_voice` إلى `tts.synthesize_scenes(..., voices)`.
+- **الصور والمقاطع** (`app/services/drama_media.py` + `app/services/fal.py`): صورة مرجعية لكل شخصية في الكادر (`FAL_IMAGE_MODEL`)،
+  ثم صورة لكل لقطة من صور شخصياتها (`FAL_EDIT_MODEL`، مراجع data URI)، ثم مع `Video.animate` فيديو لكل لقطة (`FAL_VIDEO_MODEL`).
+  طابور fal: POST ثم استطلاع `status_url` ثم `response_url`. اسم كل ملف فيه بصمة ما صنعه، فالتعديل يعيد ما تغيّر فقط، و`_prune` يحذف القديم.
+  بدون `FAL_KEY`: `fal.placeholder_image`. `estimate` يحسب الحد الأعلى للتكلفة ويظهر في `to_dict().drama.cost`.
+- **الرسم**: `motion.build_drama_story` (`mode: "drama"`)، وفي `motion.js` يخفي وضع الدراما المشاهد والشارة،
+  ويعرض الصورة/المقطع بملء الشاشة (`poseFootage`، تلاشٍ 0.2ث) وسطري الترجمة (`poseSubtitle`) والعلامة المائية.
+  المقطع الأقصر من اللقطة يثبت على آخر إطار (`broll.cut_frames(loop=False)`). الموسيقى `soundtrack.mix(mood="drama")` بلا «ووش».
+- **قاعدة البيانات**: عمودا `kind` و`animate` جديدان؛ `db._add_missing_columns` يضيفهما لقاعدة موجودة (لأن `create_all` لا يعدّل الجداول).
+  تغيير `animate` يلغي الفيديو فقط (الصوت يبقى).
+
 ## خريطة العمل
 
 ```mermaid
@@ -100,6 +116,9 @@ npm run build                          # dist/ ، يقدّمه الـ backend ت
 | `ACCENT_COLOR` | لون الفيديو المتحرك، الافتراضي `#E8744F` |
 | `CHROMIUM_PATH` | اختياري: متصفح Chromium بدل متصفح Playwright (مثلًا إن اختلف إصداره) |
 | `PEXELS_API_KEY` | يفعّل لقطات الفيديو الحقيقية خلف المشاهد. `BROLL=false` يوقفها مع وجود المفتاح |
+| `FAL_KEY` | يفعّل صور الدراما وتحريكها عبر fal.ai. بدونه صور مؤقتة |
+| `FAL_IMAGE_MODEL`, `FAL_EDIT_MODEL`, `FAL_VIDEO_MODEL` | نماذج fal.ai (افتراضيًا nano-banana و nano-banana/edit و Kling 2.1 standard) |
+| `FAL_PARALLEL`, `FAL_IMAGE_COST`, `FAL_VIDEO_COST` | عدد الطلبات المتوازية، وأسعار التقدير المعروض |
 | `MUSIC`, `MUSIC_VOLUME` | `auto` (ملفات `assets/music` وإلا موسيقى مولّدة) أو `off`؛ العلوّ قبل الخفض تحت الصوت (0.35) |
 | `SFX`, `SFX_VOLUME` | مؤثر «ووش» عند تبدل اللقطات |
 | `DATABASE_URL`, `MEDIA_DIR`, `CORS_ORIGINS` | قاعدة البيانات ومجلد الملفات المولّدة وCORS |
@@ -115,6 +134,9 @@ npm run build                          # dist/ ، يقدّمه الـ backend ت
 | `app/services/tts.py` | `synthesize_scenes` | صوت لكل مشهد مع سلسلة بدائل | مشاهد، مجلد | مسارات mp3، المزوّد المستعمل |
 | `app/services/tts.py` | `words_from_alignment`, `estimate_words`, `load_words` | توقيت الكلمات لكل مقطع | توقيت الحروف / نص ومدة | `[{w,s,e}]` |
 | `app/services/storyboard.py` | `design`, `automatic`, `sanitize_scene` | لقطات كل مشهد (Claude أو تلقائي) | مشاهد | `[{section, beats}]` |
+| `app/services/drama.py` | `parse`, `problems`, `cast_voices`, `shot_prompt` | صيغة سكربت الدراما والأصوات والبرومتات | نص | `Drama` |
+| `app/services/drama_media.py` | `make`, `estimate` | صور الشخصيات واللقطات ومقاطعها مع الحفظ | Drama، مدد، animate | خلفيات للقالب |
+| `app/services/fal.py` | `run`, `image`, `video`, `placeholder_image` | عميل طابور fal.ai | برومت، مراجع | ملف |
 | `app/services/broll.py` | `prepare`, `find`, `pick_video`, `cut_frames` | لقطات Pexels لكل مشهد | عبارات بحث، مدد | `[{kind, dir/src, ...} أو None]` |
 | `app/services/soundtrack.py` | `mix`, `pick_music`, `sfx_track` | موسيقى مخفوضة تحت الصوت + مؤثرات | الراوي، المدة، بدايات اللقطات | WAV |
 | `app/motion/render.py` | `build_story`, `mix_audio`, `render_frames`, `run_cli`, `available` | رسم الفيديو المتحرك | لقطات، كلمات، مدد | MP4 |

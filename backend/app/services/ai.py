@@ -75,6 +75,36 @@ async def script(rules: str, title: str, seconds: int) -> str:
     return text
 
 
+DRAMA_FORMAT = """الأسلوب: <English: visual style, era, light>
+المكان: <English: the main setting>
+الشخصية <اسم>: <English: age, face, hair, beard, body, clothing, colours — precise and fixed> | صوت: <رجل كبير | رجل شاب | امرأة | طفل>
+لقطة <N> [<واسعة|متوسطة|قريبة|قريبة جدا|من فوق|من تحت|من الخلف>] <اسم المتكلم أو الراوي>: <الجملة المنطوقة بالعربية> | EN: <English subtitle> | صورة: <English: what the frame shows> | حركة: <English: how people and camera move> | مع: <أسماء من في الصورة، مفصولة بفاصلة>"""
+
+
+async def drama_script(rules: str, title: str, seconds: int) -> str:
+    """A short historical drama: characters with fixed looks, shots with dialogue, image and motion prompts."""
+    text = await _ask(
+        "أنت كاتب ومخرج دراما تاريخية قصيرة لفيديوهات عمودية تُولَّد صورها وحركتها بالذكاء الاصطناعي.\n"
+        f"قواعد القناة (CLAUDE.md):\n{rules}\n\n"
+        f"اكتب دراما مدتها نحو {seconds} ثانية عن: «{title}».\n"
+        f"الصيغة بالضبط، سطر لكل عنصر:\n{DRAMA_FORMAT}\n\n"
+        "قواعد:\n"
+        "- 8 إلى 14 لقطة، كل لقطة جملة واحدة قصيرة (3 إلى 12 كلمة) تُنطق في نحو 2 إلى 5 ثوانٍ.\n"
+        "- اعتمد على الحوار بين الشخصيات، والراوي للتمهيد والانتقال والخاتمة فقط. ابدأ بلقطة تشد من أول ثانيتين.\n"
+        "- 2 إلى 4 شخصيات، ووصف كل شخصية بالإنجليزية دقيق وثابت (عمر، وجه، شعر، لحية، لباس بألوانه) لأنه يُستعمل لكل الصور.\n"
+        "- صورة وحركة بالإنجليزية، ملموسة وقابلة للتصوير، بلا نص مكتوب في الصورة، وبلا دماء أو عنف صريح.\n"
+        "- مع: من يظهر في الصورة من الشخصيات المعرّفة (المتكلم عادة). لقطات الراوي قد تكون بلا شخصيات.\n"
+        "- لا تُظهر الأنبياء ولا الصحابة ولا آل البيت ولا الملائكة بصورة أو صوت أو حوار. إن كانت القصة عنهم فاروِ "
+        "أفعالهم وأقوالهم بصوت الراوي، واجعل الصور لأماكن وأشياء وأشخاص آخرين.\n"
+        "- التزم بالروايات التاريخية المعروفة، ولا تنسب لشخصية حقيقية قولًا مختلقًا على أنه ثابت؛ الحوار الدرامي يكون بالمعنى.\n"
+        "أعد السكربت فقط بلا شرح ولا ترقيم إضافي ولا Markdown.",
+        6000,
+    )
+    if not text:
+        raise AppError("ai_empty", "ما قدر الكاتب يكمل الآن", 502)
+    return text.replace("```", "").strip()
+
+
 async def storyboard(rules: str, narrations: list[str], icons: list[str], schema: dict) -> list[dict]:
     """Claude splits each scene into beats (the app sanitizes whatever comes back)."""
     blocks = []

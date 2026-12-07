@@ -88,3 +88,18 @@ def template_script(studio: dict[str, Any], title: str) -> str:
         f"مشهد 4 ({b}-{n - 3}ث): النتيجة… | على الشاشة: النتيجة\n"
         f"مشهد 5 ({n - 3}-{n}ث): {c['cta']}"
     )
+
+
+def drama_template(studio: dict[str, Any], title: str) -> str:
+    """A small drama to start from: the format, two characters and a narrator."""
+    return (
+        "الأسلوب: cinematic photorealistic film still, ancient Middle East, warm golden sunlight, shallow depth of field\n"
+        "المكان: a sandy arena surrounded by tall sandstone balconies with red banners and a watching crowd\n"
+        "الشخصية الملك: man in his 60s, grey beard, stern face, golden crown, crimson robe with gold embroidery | صوت: رجل كبير\n"
+        "الشخصية الشاب: man in his 20s, curly black hair, short beard, torn brown linen tunic, iron chains on wrists | صوت: رجل شاب\n"
+        f"لقطة 1 [واسعة] الراوي: {title} | صورة: the crowded arena, the young man kneeling in the sand between two guards | حركة: slow push in, crowd moving | مع: الشاب\n"
+        "لقطة 2 [قريبة] الملك: لماذا تقف أمامي هكذا؟ | EN: Why do you stand before me like this? | صورة: the king leaning over the balcony, pointing down angrily | حركة: the king points and shouts\n"
+        "لقطة 3 [قريبة] الشاب: لأن الحق لا يركع | EN: Because the truth does not kneel | صورة: the young man raising his head, looking up with calm courage | حركة: he slowly lifts his head\n"
+        "لقطة 4 [متوسطة] الملك: أغلقوا الأبواب | EN: Close the gates | صورة: the king turning away from the balcony, his robe flowing | حركة: the king turns and walks away\n"
+        "لقطة 5 [واسعة] الراوي: وكانت تلك بداية الحكاية | EN: And that was where the story began | صورة: the young man standing alone in the empty arena at sunset | حركة: slow pull back"
+    )

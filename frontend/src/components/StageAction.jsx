@@ -29,11 +29,19 @@ export default function StageAction({ video: v }) {
   const running = v.job.status === 'running'
   const run = (action, extra) => act.mutate({ id: v.id, action, ...extra })
   const busy = act.isPending || running
+  const drama = v.kind === 'drama'
 
   switch (v.stage) {
     case 0:
       return (
-        <Box title="الفكرة جاهزة؟ خلّ الكاتب يشتغل" text={`وكيل الكاتب يكتب سكربت ${studio?.channel.len ?? 45} ثانية حسب CLAUDE.md.`}>
+        <Box
+          title="الفكرة جاهزة؟ خلّ الكاتب يشتغل"
+          text={
+            drama
+              ? `يكتب الكاتب دراما ${studio?.channel.len ?? 45} ثانية: شخصيات بوصف ثابت، وحوار، ووصف صورة وحركة لكل لقطة.`
+              : `وكيل الكاتب يكتب سكربت ${studio?.channel.len ?? 45} ثانية حسب CLAUDE.md.`
+          }
+        >
           <div className="flex flex-wrap gap-2">
             {ai && (
               <button className="btn btn-pri" disabled={write.isPending} onClick={() => write.mutate(v.id)}>
@@ -108,6 +116,7 @@ export default function StageAction({ video: v }) {
           }
         >
           {!running && <VideoPlayer video={v} />}
+          {drama && <DramaOptions video={v} busy={busy} act={act} />}
           <div className="flex flex-wrap gap-2">
             <button className={`btn ${v.video_url ? '' : 'btn-pri'}`} disabled={busy} onClick={() => run('render')}>
               {v.video_url ? <RefreshCw className="size-4" /> : <Clapperboard className="size-4" />}
@@ -173,4 +182,36 @@ export default function StageAction({ video: v }) {
         </Box>
       )
   }
+}
+
+function DramaOptions({ video: v, busy, act }) {
+  const info = v.drama || {}
+  const cost = info.cost || {}
+  const usd = (n) => `$${(n ?? 0).toFixed(2)}`
+  return (
+    <div className="mb-3 rounded-xl border border-line p-3 text-sm">
+      {!info.fal && (
+        <p className="mb-2 border-s-[3px] border-amber ps-2 text-mute">
+          بدون FAL_KEY تظهر صور مؤقتة للمعاينة (التوقيت والأصوات والترجمة). أضف المفتاح في backend/.env لتوليد الصور الحقيقية.
+        </p>
+      )}
+      <p className="text-mute">
+        {info.shots} لقطة · {info.characters?.length ?? 0} شخصيات · الصور حتى {usd(cost.images)} (الصور المحفوظة لا تُدفع مرتين)
+      </p>
+      <label className="mt-2 flex min-h-9 items-center gap-2.5 text-base font-normal">
+        <input
+          type="checkbox"
+          className="size-[22px] flex-none"
+          checked={!!v.animate}
+          disabled={busy || !info.fal}
+          onChange={(e) => {
+            if (e.target.checked && !window.confirm(`تحريك المشاهد بالفيديو يكلّف تقريبًا حتى ${usd(cost.video)} إضافية من رصيد fal.ai. تكمل؟`)) return
+            act.mutate({ id: v.id, method: 'PATCH', body: { animate: e.target.checked } })
+          }}
+        />
+        حرّك المشاهد بالفيديو (≈ {usd(cost.video)} إضافية)
+      </label>
+      <p className="note">جرّب أولًا بالصور الثابتة، وإن أعجبتك القصة فعّل التحريك ثم «ولّد الفيديو».</p>
+    </div>
+  )
 }

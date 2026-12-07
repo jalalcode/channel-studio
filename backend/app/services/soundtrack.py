@@ -37,6 +37,19 @@ _LOOP = (
 )
 
 
+# Dm - Bb - Gm - A: slow swelling strings-like pad, low drone and a deep drum every 2 s (no kick, no hats).
+_DRAMA = (
+    "st(0,mod(floor(t/4),4));"
+    "st(1,if(eq(ld(0),0),146.83,if(eq(ld(0),1),116.54,if(eq(ld(0),2),98,110))));"
+    "st(2,if(eq(ld(0),3),1.2599,1.1892));"
+    "st(3,min(1,mod(t,4)/1.6)*min(1,(4-mod(t,4))/0.9));"
+    "(sin(2*PI*ld(1)*t)+0.7*sin(2*PI*ld(1)*ld(2)*t)+0.6*sin(2*PI*ld(1)*1.4983*t)+0.35*sin(2*PI*ld(1)*2*t+sin(2*PI*5*t)*0.3))"
+    "*0.11*ld(3)"
+    "+0.16*sin(2*PI*73.42*t)*(0.8+0.2*sin(2*PI*0.125*t))"
+    "+0.45*exp(-mod(t,2)*6)*sin(2*PI*(52+30*exp(-mod(t,2)*20))*mod(t,2))"
+)
+
+
 def _run(args: list[str]) -> None:
     proc = subprocess.run(args, capture_output=True, text=True, check=False)
     if proc.returncode != 0:
@@ -49,11 +62,12 @@ def _cache_dir() -> Path:
     return d
 
 
-def generated_loop() -> Path:
-    out = _cache_dir() / "loop_v1.wav"
+def generated_loop(mood: str = "") -> Path:
+    drama = mood == "drama"
+    out = _cache_dir() / ("drama_v1.wav" if drama else "loop_v1.wav")
     if not out.exists():
         _run([get_settings().ffmpeg_bin, "-y", "-loglevel", "error", "-f", "lavfi",
-              "-i", f"aevalsrc=exprs='{_LOOP}':s={RATE}:d={LOOP_SECONDS}",
+              "-i", f"aevalsrc=exprs='{_DRAMA if drama else _LOOP}':s={RATE}:d={LOOP_SECONDS}",
               "-af", "lowpass=f=4500,aecho=0.8:0.5:90|180:0.22|0.12,alimiter=limit=0.9",
               "-ac", "1", str(out)])
     return out
@@ -69,15 +83,17 @@ def whoosh() -> Path:
     return out
 
 
-def pick_music(seed: str) -> Path | None:
-    """A track from the music folder (same video -> same track), else the generated loop, else None."""
+def pick_music(seed: str, mood: str = "") -> Path | None:
+    """A track from assets/music (or assets/music/<mood> for a mood; same video -> same track),
+    else a generated loop, else None. Upbeat tracks in assets/music are never used for a drama."""
     s = get_settings()
     if s.music == "off":
         return None
-    tracks = sorted(p for p in s.music_dir.glob("*") if p.suffix.lower() in MUSIC_EXT) if s.music_dir.exists() else []
-    if tracks:
-        return tracks[int(hashlib.sha1(seed.encode()).hexdigest(), 16) % len(tracks)]
-    return generated_loop()
+    for folder in [s.music_dir / mood if mood else s.music_dir]:
+        tracks = sorted(p for p in folder.glob("*") if p.suffix.lower() in MUSIC_EXT) if folder.exists() else []
+        if tracks:
+            return tracks[int(hashlib.sha1(seed.encode()).hexdigest(), 16) % len(tracks)]
+    return generated_loop(mood)
 
 
 def sfx_track(times: list[float], duration: float, out: Path) -> None:
@@ -100,10 +116,12 @@ def sfx_track(times: list[float], duration: float, out: Path) -> None:
         w.writeframes(track.tobytes())
 
 
-def mix(narration: Path, duration: float, shot_starts: list[float], seed: str, out: Path) -> list[str]:
-    """narration + ducked music + whooshes -> out (wav). Returns what was added, e.g. ["music", "sfx"]."""
+def mix(narration: Path, duration: float, shot_starts: list[float], seed: str, out: Path,
+        mood: str = "") -> list[str]:
+    """narration + ducked music + whooshes -> out (wav). Returns what was added, e.g. ["music", "sfx"].
+    mood "drama": music from assets/music/drama (or a darker generated loop); pass no shot_starts for no whooshes."""
     s = get_settings()
-    music = pick_music(seed)
+    music = pick_music(seed, mood)
     use_sfx = s.sfx and len(shot_starts) > 0
     if music is None and not use_sfx:
         _run([s.ffmpeg_bin, "-y", "-loglevel", "error", "-i", str(narration), "-c:a", "pcm_s16le", str(out)])

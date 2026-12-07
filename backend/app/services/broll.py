@@ -81,14 +81,18 @@ async def find(client: httpx.AsyncClient, query: str, seconds: float, used: set[
     return None
 
 
-def cut_frames(clip: Path, seconds: float, folder: Path) -> int:
-    """The first `seconds` of a clip (looped if shorter) -> folder/00001.jpg… Returns the frame count."""
+def cut_frames(clip: Path, seconds: float, folder: Path, loop: bool = True) -> int:
+    """The first `seconds` of a clip -> folder/00001.jpg… Returns the frame count.
+    A shorter clip is looped (stock footage) or holds its last frame (loop=False: AI shots, where a
+    jump back to the start would look like a glitch)."""
     s = get_settings()
     folder.mkdir(parents=True, exist_ok=True)
     w, h = SIZE
+    head = ["-stream_loop", "-1"] if loop else []
+    hold = "" if loop else f"tpad=stop_mode=clone:stop_duration={seconds:.3f},"
     proc = subprocess.run(
-        [s.ffmpeg_bin, "-y", "-loglevel", "error", "-stream_loop", "-1", "-i", str(clip), "-t", f"{seconds:.3f}",
-         "-vf", f"fps={FPS},scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h}",
+        [s.ffmpeg_bin, "-y", "-loglevel", "error", *head, "-i", str(clip), "-t", f"{seconds:.3f}",
+         "-vf", f"{hold}fps={FPS},scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h}",
          "-q:v", "4", "-an", str(folder / "%05d.jpg")],
         capture_output=True, text=True, check=False,
     )
@@ -97,11 +101,11 @@ def cut_frames(clip: Path, seconds: float, folder: Path) -> int:
     return len(list(folder.glob("*.jpg")))
 
 
-def background(kind: str, path: Path, seconds: float, folder: Path) -> dict:
+def background(kind: str, path: Path, seconds: float, folder: Path, loop: bool = True) -> dict:
     """What the template needs to show one scene's footage."""
     if kind == "image":
         return {"kind": "image", "src": path.resolve().as_uri()}
-    n = cut_frames(path, seconds, folder)
+    n = cut_frames(path, seconds, folder, loop)
     if n == 0:
         raise RuntimeError("no frames")
     return {"kind": "frames", "dir": folder.resolve().as_uri() + "/", "fps": FPS, "count": n}

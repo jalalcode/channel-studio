@@ -22,5 +22,8 @@ async def ideas(s: Session = Depends(get_session)):
 async def write_script(video_id: str, s: Session = Depends(get_session)):
     v: Video = svc.get(s, video_id)
     st = studio.get_studio(s)
-    text = await ai.script(texts.claude_md(st), v.title, int(st["channel"]["len"]))
+    if v.kind == "drama":
+        text = await ai.drama_script(texts.claude_md(st), v.title, int(st["channel"]["len"]))
+    else:
+        text = await ai.script(texts.claude_md(st), v.title, int(st["channel"]["len"]))
     return ok(svc.to_dict(svc.set_script(s, v, text)), "كتب الكاتب السكربت")

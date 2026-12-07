@@ -38,6 +38,15 @@ class Settings(BaseSettings):
     pexels_api_key: str = ""
     broll: bool = True  # set false to keep the plain dark background even with a key
 
+    # Historical drama videos: AI images (consistent characters) and optional AI video, through fal.ai.
+    fal_key: str = ""
+    fal_image_model: str = "fal-ai/nano-banana"  # text -> image (portraits, shots without characters)
+    fal_edit_model: str = "fal-ai/nano-banana/edit"  # reference portraits + prompt -> shot (same faces)
+    fal_video_model: str = "fal-ai/kling-video/v2.1/standard/image-to-video"
+    fal_parallel: int = 3  # images/clips generated at the same time
+    fal_image_cost: float = 0.04  # USD per image, for the estimate shown before generating
+    fal_video_cost: float = 0.28  # USD per 5 seconds of video
+
     # Sound under the narration: music from assets/music (else a generated loop) + whooshes on shot changes.
     music: str = "auto"  # auto | off
     music_dir: Path = BASE_DIR / "assets" / "music"

@@ -3,6 +3,7 @@ from pydantic import BaseModel, Field
 
 class VideoCreate(BaseModel):
     title: str = Field(min_length=1, max_length=200)
+    kind: str = Field(default="motion", pattern=r"^(motion|drama)$")
 
 
 class VideoUpdate(BaseModel):
@@ -11,6 +12,7 @@ class VideoUpdate(BaseModel):
     checks: list[bool] | None = None
     plat: list[str] | None = None
     date: str | None = None
+    animate: bool | None = None
 
 
 class ScheduleIn(BaseModel):
