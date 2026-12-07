@@ -1,7 +1,7 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowDown, ArrowUp, Copy, Pencil, Plus, Trash2, X } from 'lucide-react'
-import { api } from '../api/client'
+import { ArrowDown, ArrowUp, Copy, Download, Pencil, Plus, Trash2, Upload, X } from 'lucide-react'
+import { api, kindsExportUrl } from '../api/client'
 import { useUi } from '../store/ui'
 import { SvgIcon, useKinds } from './KindPicker'
 
@@ -209,6 +209,7 @@ export default function KindsEditor({ cta }) {
   const icons = useQuery({ queryKey: ['icons'], queryFn: () => api('/api/studio/icons').then((r) => r.data), staleTime: Infinity })
   const [editing, setEditing] = useState(null)
   const [saving, setSaving] = useState(false)
+  const fileRef = useRef(null)
   if (!q.data || !icons.data) return null
   const { custom, builtin, len } = q.data
 
@@ -234,6 +235,30 @@ export default function KindsEditor({ cta }) {
     if (!window.confirm(`حذف القالب «${c.name}»؟ الفيديوهات التي تستعمله ترجع لنوع «شرح».`)) return
     persist(custom.filter((x) => x.id !== c.id), `حُذف القالب «${c.name}»`)
   }
+  const refresh = () =>
+    Promise.all([qc.invalidateQueries({ queryKey: ['kinds-edit'] }), qc.invalidateQueries({ queryKey: ['meta'] })])
+  const importFile = async (e) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    let payload
+    try {
+      payload = JSON.parse(await file.text())
+    } catch {
+      showToast('الملف ليس ملف قوالب (JSON) صالحًا')
+      return
+    }
+    setSaving(true)
+    try {
+      const r = await api('/api/studio/kinds/import', { method: 'POST', body: payload })
+      await refresh()
+      showToast(r.message)
+    } catch (err) {
+      showToast(err.message)
+    } finally {
+      setSaving(false)
+    }
+  }
   const meta = Object.fromEntries(list.map((k) => [k.id, k]))
 
   return (
@@ -241,12 +266,23 @@ export default function KindsEditor({ cta }) {
       <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
         <div>
           <h2 className="text-2xl font-bold">قوالب الفيديو</h2>
-          <p className="note">كل قالب يحدد هيكل السكربت وتوجيه Claude وألوان الفيديو. انسخ قالبًا جاهزًا وعدّله، أو ابدأ من الصفر.</p>
+          <p className="note">كل قالب يحدد هيكل السكربت وتوجيه Claude وألوان الفيديو. انسخ قالبًا جاهزًا وعدّله، أو ابدأ من الصفر، أو استورد ملف قوالب.</p>
         </div>
         {!editing && (
-          <button className="btn btn-pri" onClick={() => setEditing(structuredClone(BLANK))}>
-            <Plus className="size-4" /> قالب جديد
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <input ref={fileRef} type="file" accept=".json,application/json" className="hidden" onChange={importFile} aria-label="ملف القوالب" />
+            <button className="btn" disabled={saving} onClick={() => fileRef.current?.click()}>
+              <Upload className="size-4" /> استورد
+            </button>
+            {custom.length > 0 && (
+              <a className="btn" href={kindsExportUrl()} download="قوالب الفيديو.json">
+                <Download className="size-4" /> صدّر قوالبي
+              </a>
+            )}
+            <button className="btn btn-pri" onClick={() => setEditing(structuredClone(BLANK))}>
+              <Plus className="size-4" /> قالب جديد
+            </button>
+          </div>
         )}
       </div>
 
@@ -275,6 +311,9 @@ export default function KindsEditor({ cta }) {
               <div className="font-semibold">{c.name}</div>
               <div className="note truncate">{c.desc || `${c.scenes.length} مشاهد`}</div>
             </div>
+            <a className="p-1.5 text-mute hover:text-ink" href={kindsExportUrl([c.id])} download={`${c.name}.json`} aria-label={`صدّر ${c.name}`} title="صدّره كملف">
+              <Download className="size-4" />
+            </a>
             <button className="p-1.5 text-mute hover:text-ink" onClick={() => setEditing(structuredClone(c))} aria-label={`عدّل ${c.name}`}>
               <Pencil className="size-4" />
             </button>
