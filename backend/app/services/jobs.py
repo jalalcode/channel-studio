@@ -199,11 +199,14 @@ async def _render_drama(video_id: str, v: Video, st: dict, d, clips: list[Path],
     def on_media(p: float, stage: str) -> None:
         _update(video_id, job_message=f"{stage}… {round(p * 100)}%", job_progress=0.36 + 0.3 * p)
 
+    ad = d.genre in drama.ADS
+    if ad:  # a before/after reveal needs time to be seen; the end card needs a beat after the last line
+        durations = [max(du, 4.2) if sh.before else du for sh, du in zip(d.shots, durations)]
+        durations[-1] += 1.2
     _update(video_id, job_message="يجهّز الصور…", job_progress=0.36)
     backgrounds, media_notes = await drama_media.make(d, folder, durations, v.animate, on_media)
     notes.extend(media_notes)
     words = [tts.load_words(c, sh.line, dur - 0.4) for c, sh, dur in zip(clips, d.shots, durations)]
-    ad = d.genre == drama.AD
     story = motion.build_drama_story(d.shots, words, durations, get_settings().accent_color, backgrounds,
                                      "" if ad else st["channel"].get("name", ""), d.genre,
                                      {"brand": d.brand, "price": d.price, "cta": d.cta} if ad else None)
@@ -213,7 +216,7 @@ async def _render_drama(video_id: str, v: Video, st: dict, d, clips: list[Path],
     soundtrack_path = base / "soundtrack.wav"
     await asyncio.to_thread(motion.mix_audio, clips, durations, narration)
     _update(video_id, job_message="يضيف الموسيقى…", job_progress=0.67)
-    mood = {drama.CARTOON: "cartoon", drama.AD: "ad"}.get(d.genre, "drama")
+    mood = "cartoon" if d.genre == drama.CARTOON else "ad" if ad else "drama"
     starts = [c["start"] for c in story["captions"][1:]] if ad else []  # an ad cuts on a whoosh
     await asyncio.to_thread(soundtrack.mix, narration, story["duration"], starts, v.id, soundtrack_path, mood)
     total = round(story["duration"] * motion.FPS)

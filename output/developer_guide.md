@@ -92,6 +92,12 @@
   «نص:» → `Shot.text`. `build_drama_story(end_card=)` يحملها، و`motion.js` (`poseAd`) يرسم `#adtitle` (حدود داكنة
   و`::after` بتدرج ذهبي من `data-text`) و`#endcard` على آخر لقطة (`body.ending` يخفي الترجمة). الموسيقى `mood="ad"`
   مع «ووش» عند بدايات اللقطات. `ai.drama_script(genre="ad")` يستعمل `AD_BRIEF`، و`texts.ad_template` مثال القفطان.
+- **قبل وبعد** (`Video.genre == "beforeafter"`، «النوع: قبل وبعد»؛ `drama.ADS` يجمعه مع الإعلان): حقل اللقطة «قبل:» →
+  `Shot.before`. `drama_media.make` يرسم `before_NN` بـ `before_prompt`، ثم `shot_NN` بـ `after_prompt` وصورة «قبل»
+  مرجعًا (نفس الكادر)، ولا يحرّك هذه اللقطات؛ الخلفية `{"kind": "image", "src": بعد, "before": قبل}`. `jobs._render_drama`
+  يمدّ لقطة المقارنة إلى 4.2ث على الأقل وآخر لقطة 1.2ث للبطاقة. في `motion.js`، `poseReveal` يضع صورة «قبل» في `#reveal`
+  بنفس تحويل الطبقة (التقريب البطيء) ويقصّها بـ `clip-path` حسب موضع الفاصل `#rvline` (ثبات، نصف، ثبات، الباقي)،
+  و`poseFootage` يُدخل لقطة المقارنة على صورة «قبل» حتى لا تظهر «بعد» قبل أوانها.
 - **قاعدة البيانات**: أعمدة `mode` و`animate` و`genre` جديدة؛ `db._add_missing_columns` يضيفها لقاعدة موجودة (لأن `create_all` لا يعدّل الجداول).
   تغيير `animate` يلغي الفيديو فقط (الصوت يبقى).
 

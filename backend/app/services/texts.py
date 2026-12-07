@@ -156,3 +156,24 @@ def ad_template(studio: dict[str, Any], title: str) -> str:
         "لقطة 4 [من تحت] الراوي: قفطان كيليق بالعرس والمناسبات | نص: لكل مناسبة | صورة: the kaftan from a low angle under a lit arch, rose petals falling | حركة: slow push in, petals falling | مع: القفطان\n"
         "لقطة 5 [واسعة] الراوي: اطلبيه دابا والتوصيل فابور | صورة: the kaftan in the courtyard with lanterns, space below for the price card | حركة: gentle pull back | مع: القفطان"
     )
+
+
+def before_after_template(studio: dict[str, Any], title: str) -> str:
+    """A before/after ad to start from: a silver and brass polish. Brand, price and order line are placeholders."""
+    dialect = studio.get("channel", {}).get("dialect") or "مغربية"
+    return (
+        "النوع: قبل وبعد\n"
+        f"اللهجة: {dialect}\n"
+        "الراوي: امرأة\n"
+        "العلامة: لمعة\n"
+        "السعر: 79 درهم\n"
+        "الطلب: اطلبيها دابا • الدفع عند الاستلام\n"
+        "المكان: a bright Moroccan kitchen counter of white marble, soft morning light, zellige wall behind\n"
+        "الشخصية البخاخ: sleek 500ml spray bottle of metal polish, translucent teal liquid, white trigger sprayer, "
+        "gold label with a sparkle icon\n"
+        "لقطة 1 [متوسطة] الراوي: البراد كحل وفقد اللمعة؟ شوفي الفرق | نص: قبل وبعد | قبل: a tarnished, dull, blackened Moroccan silver teapot on the counter, dark stains and fingerprints | صورة: the same teapot polished to a mirror shine, bright silver with sparkling highlights\n"
+        f"لقطة 2 [متوسطة] الراوي: {title} كترجع الفضة والنحاس جداد | نص: {title} | صورة: the spray bottle standing on the marble counter, golden rim light | حركة: slow orbit around the bottle | مع: البخاخ\n"
+        "لقطة 3 [قريبة] الراوي: بخة وحدة وتمسحي | نص: بخة وحدة | صورة: the bottle spraying a fine mist, droplets catching the light | حركة: mist sprays out in slow motion | مع: البخاخ\n"
+        "لقطة 4 [من فوق] الراوي: حتى الصينية رجعات كتبرق | نص: النتيجة | قبل: a dull oxidized brass tray seen from above, green and brown stains | صورة: the same brass tray polished, gleaming warm gold with reflections\n"
+        "لقطة 5 [متوسطة] الراوي: اطلبيها دابا والدفع عند الاستلام | صورة: the spray bottle next to the shining teapot, space below for the price card | حركة: gentle push in | مع: البخاخ"
+    )

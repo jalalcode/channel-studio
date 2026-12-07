@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Sparkles, Clapperboard, Crown, ChartBarBig, Cat, Landmark, ShoppingBag } from 'lucide-react'
+import { Sparkles, Clapperboard, Crown, ChartBarBig, Cat, Landmark, ShoppingBag, SplitSquareHorizontal } from 'lucide-react'
 import { STATIONS, STAGE_NAMES, STAGE_COLOR } from '../lib/stages'
 import { useAiIdeas, useCreateVideo, useMeta } from '../hooks/useApi'
 import { useUi } from '../store/ui'
@@ -51,6 +51,7 @@ export default function VideoList({ videos }) {
             ['history', 'تاريخي واقعي', Landmark],
             ['cartoon', 'كرتون حيوانات', Cat],
             ['ad', 'إعلان منتج 3D', ShoppingBag],
+            ['beforeafter', 'قبل وبعد', SplitSquareHorizontal],
           ].map(([g, label, Icon]) => (
             <button
               key={g}
@@ -77,7 +78,7 @@ export default function VideoList({ videos }) {
         <input
           value={title}
           onChange={(e) => setTitle(e.target.value)}
-          placeholder={{ drama: genre === 'ad' ? 'المنتج… مثلًا: قفطان ملكي أخضر' : genre === 'cartoon' ? 'فكرة الكرتون… مثلًا: قطة صغيرة تلعب تحت الشتا' : 'قصة تاريخية… مثلًا: يوم فتح الأندلس', race: 'موضوع البيانات… مثلًا: أكبر اقتصادات العالم' }[mode] || 'فكرة فيديو جديدة…'}
+          placeholder={{ drama: genre === 'beforeafter' ? 'المنتج… مثلًا: منظف الفضة والنحاس' : genre === 'ad' ? 'المنتج… مثلًا: قفطان ملكي أخضر' : genre === 'cartoon' ? 'فكرة الكرتون… مثلًا: قطة صغيرة تلعب تحت الشتا' : 'قصة تاريخية… مثلًا: يوم فتح الأندلس', race: 'موضوع البيانات… مثلًا: أكبر اقتصادات العالم' }[mode] || 'فكرة فيديو جديدة…'}
           aria-label="فكرة فيديو جديدة"
           autoComplete="off"
           className="flex-[1_1_180px]"
@@ -117,6 +118,7 @@ export default function VideoList({ videos }) {
                 {v.mode === 'drama' && v.genre === 'history' && <Crown className="size-4 flex-none text-amber" aria-label="دراما" />}
                 {v.mode === 'drama' && v.genre === 'cartoon' && <Cat className="size-4 flex-none text-amber" aria-label="كرتون" />}
                 {v.mode === 'drama' && v.genre === 'ad' && <ShoppingBag className="size-4 flex-none text-amber" aria-label="إعلان" />}
+                {v.mode === 'drama' && v.genre === 'beforeafter' && <SplitSquareHorizontal className="size-4 flex-none text-amber" aria-label="قبل وبعد" />}
                 {v.mode === 'race' && <ChartBarBig className="size-4 flex-none text-teal" aria-label="سباق بيانات" />}
                 {v.title}
               </span>

@@ -24,7 +24,7 @@ _AR_DIGITS = str.maketrans("٠١٢٣٤٥٦٧٨٩", "0123456789")
 _SHOT = re.compile(r"^\s*لقطة\s*[\d٠-٩]*\s*(?:\[([^\]]*)\])?\s*(.*)$")
 _CHAR = re.compile(r"^\s*الشخصية\s+([^:：]+?)\s*[:：]\s*(.*)$")
 _KEY = re.compile(r"^\s*(الأسلوب|الاسلوب|المكان|النوع|اللهجة|العلامة|السعر|الطلب|الراوي)\s*[:：]\s*(.*)$")
-_FIELD = re.compile(r"^\s*(EN|صورة|حركة|مع|صوت|نص)\s*[:：]\s*(.*)$", re.IGNORECASE)
+_FIELD = re.compile(r"^\s*(EN|صورة|حركة|مع|صوت|نص|قبل)\s*[:：]\s*(.*)$", re.IGNORECASE)
 
 # camera words (Arabic or English) -> framing for the image prompt
 CAMERAS = {
@@ -53,6 +53,7 @@ class Shot:
     motion: str  # English: how it moves (for image-to-video)
     cast: list[str] = field(default_factory=list)  # characters in the frame
     text: str = ""  # ad: a short headline shown big on screen (نص:)
+    before: str = ""  # before/after: English, the "before" picture; `image` is then the "after" (قبل:)
 
     @property
     def framing(self) -> str:
@@ -63,7 +64,9 @@ class Shot:
 CARTOON = "cartoon"
 HISTORY = "history"
 AD = "ad"
-GENRES = (HISTORY, CARTOON, AD)
+BEFORE_AFTER = "beforeafter"
+GENRES = (HISTORY, CARTOON, AD, BEFORE_AFTER)
+ADS = (AD, BEFORE_AFTER)  # product ads: one narrator, headlines, an end card
 CARTOON_STYLE = ("adorable 3D animated feature film still, cute fluffy anthropomorphic animal characters with big "
                  "expressive eyes, soft warm cinematic lighting, highly detailed fur, vibrant colours, shallow depth of field")
 HISTORY_STYLE = "cinematic photorealistic film still, warm natural light, shallow depth of field"
@@ -73,6 +76,8 @@ AD_STYLE = ("premium 3D product commercial render, luxury advertising visual, oc
 
 def genre_of(word: str) -> str:
     w = word.strip().lower()
+    if any(k in w for k in ("قبل", "before")):
+        return BEFORE_AFTER
     if any(k in w for k in ("إعلان", "اعلان", "إشهار", "اشهار", "منتج", "advert", "commercial", "promo")) or w in ("ad", "ads"):
         return AD
     return CARTOON if any(k in w for k in ("كرتون", "رسوم", "انمي", "أنمي", "cartoon", "animated", "3d")) else HISTORY
@@ -152,9 +157,9 @@ def parse(script: str) -> Drama:
                 cast = [speaker] if speaker != NARRATOR else []
             if text or f.get("صورة"):
                 d.shots.append(Shot(len(d.shots), camera, speaker, text, f.get("EN", ""), f.get("صورة", ""),
-                                    f.get("حركة", ""), cast, f.get("نص", "")))
+                                    f.get("حركة", ""), cast, f.get("نص", ""), f.get("قبل", "")))
     if not d.style:
-        d.style = {CARTOON: CARTOON_STYLE, AD: AD_STYLE}.get(d.genre, HISTORY_STYLE)
+        d.style = CARTOON_STYLE if d.genre == CARTOON else AD_STYLE if d.genre in ADS else HISTORY_STYLE
     for s in d.shots:  # only cast members that are defined characters with a look
         s.cast = [c for c in s.cast if c in d.characters and d.characters[c].look]
     return d
@@ -267,7 +272,7 @@ def cast_voices(d: Drama, narrator: dict) -> list[dict]:
 # ---------- prompts ----------
 
 def portrait_prompt(d: Drama, ch: Character) -> str:
-    if d.genre == AD:  # the product (or a model wearing it) on its own, as the reference for every shot
+    if d.genre in ADS:  # the product (or a model wearing it) on its own, as the reference for every shot
         return (f"{d.style}. Product reference image: the whole product, centered, front view, "
                 f"plain light grey studio background, even soft lighting, no text, no logo. {ch.look}")
     who = "one character" if d.genre == CARTOON else "one person"
@@ -279,18 +284,34 @@ def shot_prompt(d: Drama, s: Shot) -> str:
     who = " ".join(f"{name}: {d.characters[name].look}." for name in s.cast)
     keep = ("Keep every character's face, hair, beard, body and clothing exactly as in the reference images. "
             if s.cast else "")
-    if d.genre == AD and s.cast:
+    if d.genre in ADS and s.cast:
         keep = "Keep the product's colours, fabric, pattern, embroidery and shape exactly as in the reference images. "
     finish = {CARTOON: "3D animated film look, soft lighting, cute and expressive",
-              AD: "high-end commercial look, the product is the hero, crisp detail, empty space at the top for a title"
+              AD: "high-end commercial look, the product is the hero, crisp detail, empty space at the top for a title",
+              BEFORE_AFTER: "high-end commercial look, crisp detail, empty space at the top for a title",
               }.get(d.genre, "realistic, dramatic lighting")
     return (f"{d.style}. {s.framing}. Setting: {d.place}. Scene: {s.image}. {who} {keep}"
             f"Vertical 9:16 cinematic composition, {finish}, no text, no captions, no watermark.")
 
 
+def before_prompt(d: Drama, s: Shot) -> str:
+    """The "before" picture of a before/after shot: the problem, plainly lit, no product."""
+    return (f"{d.style}. {s.framing}. Setting: {d.place}. Scene: {s.before}. "
+            "Vertical 9:16 composition, the subject centered and fully visible, realistic materials, "
+            "empty space at the top for a title, no text, no captions, no watermark.")
+
+
+def after_prompt(d: Drama, s: Shot) -> str:
+    """The "after" picture, drawn from the "before" one so the camera and framing match exactly."""
+    return (f"Exactly the same picture as the reference image: same camera, framing, background, objects and "
+            f"position. Change only this: {s.image}. Keep everything else identical. "
+            "Clean, bright, high-end commercial result. No text, no captions, no watermark.")
+
+
 def motion_prompt(d: Drama, s: Shot) -> str:
     kind = {CARTOON: "Smooth, playful 3D animation",
-            AD: "Smooth premium commercial camera move (slow orbit or push in), fabric and light move gently"
+            AD: "Smooth premium commercial camera move (slow orbit or push in), fabric and light move gently",
+            BEFORE_AFTER: "Smooth premium commercial camera move (slow orbit or push in), light moves gently",
             }.get(d.genre, "Realistic motion")
     return (f"{s.motion or 'subtle natural movement, slow cinematic camera push in'}. "
             f"{kind}, keep faces, products and clothing consistent, no text.")

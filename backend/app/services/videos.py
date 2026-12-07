@@ -130,7 +130,8 @@ def use_template(s: Session, v: Video) -> Video:
     if not v.script.strip():
         st = studio.get_studio(s)
         if v.mode == "drama":
-            make = {"cartoon": texts.cartoon_template, "ad": texts.ad_template}.get(v.genre, texts.drama_template)
+            make = {"cartoon": texts.cartoon_template, "ad": texts.ad_template,
+                    "beforeafter": texts.before_after_template}.get(v.genre, texts.drama_template)
             v.script = make(st, v.title)
         elif v.mode == "race":
             v.script = texts.race_template(st, v.title)

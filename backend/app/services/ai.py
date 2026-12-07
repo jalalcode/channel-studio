@@ -106,16 +106,25 @@ AD_BRIEF = (
 )
 
 
+BEFORE_AFTER_BRIEF = (
+    "النوع قبل وبعد: نفس قواعد الإعلان، لكن اكتب «النوع: قبل وبعد». لقطتان أو ثلاث لقطات مقارنة: فيها «| قبل: …» "
+    "(بالإنجليزية: الشيء قبل المنتج، المشكلة واضحة) و«صورة:» (نفس الشيء ونفس الكادر بعد المنتج، التغيير وحده)، "
+    "وبلا «مع:» ولا «حركة:». ابدأ بلقطة مقارنة تشد من أول ثانية، ثم المنتج، ثم طريقة الاستعمال، ثم مقارنة ثانية، ثم الطلب. "
+    "اجعل النتيجة صادقة ومعقولة، ولا تعد بما لا يفعله المنتج.\n"
+)
+
+
 async def drama_script(rules: str, title: str, seconds: int, genre: str = "history", dialect: str = "") -> str:
     """A short drama: characters with fixed looks, shots with dialogue, image and motion prompts.
     genre "cartoon": a cute 3D animal speaking the channel's dialect."""
-    if genre == "ad":
+    if genre in ("ad", "beforeafter"):
         text = await _ask(
             "أنت مخرج إعلانات قصيرة عمودية بصور ثلاثية الأبعاد تُولَّد بالذكاء الاصطناعي.\n"
             f"قواعد القناة (CLAUDE.md):\n{rules}\n\n"
             f"اكتب إعلانًا مدته نحو {min(seconds, 30)} ثانية عن: «{title}».\n"
             f"الصيغة بالضبط، سطر لكل عنصر (وأضف «| نص: …» للقطة):\n{DRAMA_FORMAT}\n\n"
-            + AD_BRIEF.format(dialect=dialect or "القناة") +
+            + AD_BRIEF.format(dialect=dialect or "القناة")
+            + (BEFORE_AFTER_BRIEF if genre == "beforeafter" else "") +
             "أعد السكربت فقط بلا شرح ولا ترقيم إضافي ولا Markdown.",
             4000,
         )

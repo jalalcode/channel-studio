@@ -329,3 +329,61 @@ def test_ad_video_uses_the_ad_template(client):
     assert v["genre"] == "ad"
     v = data(client.post(f"/api/videos/{v['id']}/template"))["data"]
     assert "النوع: إعلان" in v["script"] and v["drama"]["problems"] == [] and v["drama"]["characters"] == ["القفطان"]
+
+
+def test_before_after_script_parses_the_before_pictures():
+    d = drama.parse(texts.before_after_template({"channel": {}}, "لمعة"))
+    assert d.genre == drama.BEFORE_AFTER and d.style == drama.AD_STYLE and drama.problems(d) == []
+    ba = [s for s in d.shots if s.before]
+    assert [s.index for s in ba] == [0, 3] and "tarnished" in ba[0].before and "mirror shine" in ba[0].image
+    assert "Exactly the same picture as the reference image" in drama.after_prompt(d, ba[0])
+    assert "tarnished" in drama.before_prompt(d, ba[0]) and "no text" in drama.before_prompt(d, ba[0])
+    # a before/after shot costs two pictures and is never animated
+    cost = drama_media.estimate(d, [3.0] * 5, True)
+    s = get_settings()
+    assert cost["images"] == round((1 + 5 + 2) * s.fal_image_cost, 2)
+    assert cost["video"] == round(3 * s.fal_video_cost, 2)
+
+
+def test_before_after_media_draws_after_from_before(tmp_path, monkeypatch):
+    from PIL import Image
+
+    made = []
+
+    async def fake_image(prompt, dest, refs=None, aspect="9:16"):
+        made.append((dest.name, [r.name for r in refs or []]))
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        Image.new("RGB", (90, 160), (90, 60, 40)).save(dest)
+        return dest
+
+    async def fake_video(prompt, still, dest, seconds):
+        made.append((dest.name, []))
+        return _test_clip(dest)
+
+    monkeypatch.setattr(get_settings(), "fal_key", "k")
+    monkeypatch.setattr(fal, "image", fake_image)
+    monkeypatch.setattr(fal, "video", fake_video)
+    d = drama.parse(texts.before_after_template({"channel": {}}, "لمعة"))
+    bgs, _ = asyncio.run(drama_media.make(d, tmp_path, [3.0] * 5, True, lambda p, s: None))
+    names = [m[0] for m in made]
+    after0 = next(m for m in made if m[0].startswith("shot_00"))
+    before0 = next(n for n in names if n.startswith("before_00"))
+    assert after0[1] == [before0] and names.index(before0) < names.index(after0[0])  # after drawn from before
+    assert bgs[0]["kind"] == "image" and bgs[0]["before"].endswith(before0)
+    assert "before" not in bgs[1] and bgs[1]["kind"] == "frames"  # normal shots still animate
+    assert sum(n.startswith("clip_") for n in names) == 3  # the two before/after shots are not animated
+    made.clear()
+    asyncio.run(drama_media.make(d, tmp_path, [3.0] * 5, True, lambda p, s: None))
+    assert made == []  # all cached
+
+
+def test_before_after_placeholders_have_both_pictures(tmp_path):
+    d = drama.parse(texts.before_after_template({"channel": {}}, "لمعة"))
+    bgs, notes = asyncio.run(drama_media.make(d, tmp_path, [3.0] * 5, False, lambda p, s: None))
+    assert notes and "before" in bgs[0] and "before" in bgs[3] and "before" not in bgs[2]
+
+
+def test_before_after_video_uses_its_template(client):
+    v = data(client.post("/api/videos", json={"title": "لمعة", "mode": "drama", "genre": "beforeafter"}))["data"]
+    v = data(client.post(f"/api/videos/{v['id']}/template"))["data"]
+    assert "النوع: قبل وبعد" in v["script"] and v["drama"]["problems"] == []

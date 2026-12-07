@@ -336,6 +336,49 @@ function poseAd(t) {
   price.style.transform = `scale(${lerp(0.4, 1, p) + Math.sin(prog(t, sc.start + 0.85, 0.5) * Math.PI) * 0.08})`
 }
 
+// ---------- before/after ----------
+// The "before" picture covers the frame, then a divider slides across to show the "after" one:
+// hold, sweep to a half-and-half split, hold, sweep the rest. Labels sit in each side's middle.
+function poseReveal(t) {
+  const caps = story.captions
+  let i = caps.findIndex((s) => t < s.end)
+  if (i < 0) i = caps.length - 1
+  const sc = caps[i]
+  const before = sc.bg && sc.bg.before
+  const show = (v) => ['#reveal', '#rvline', '#rvlab-b', '#rvlab-a'].forEach((q) => ($(q).style.display = v ? 'block' : 'none'))
+  if (!before) { show(false); return null }
+  show(true)
+  const layer = i % 2 ? $('#fb') : $('#fa') // the "after" picture, with its slow zoom
+  const im = $('#rvimg')
+  let pending = null
+  if (im.dataset.src !== before) {
+    im.dataset.src = before
+    im.src = before
+    pending = im.decode().catch(() => null)
+  }
+  im.style.transform = layer.style.transform
+  const d = sc.end - sc.start
+  const lt = t - sc.start
+  let x = 1 // share of the width still showing "before" (from the left)
+  if (lt > d * 0.28) x = lerp(1, 0.5, easeInOut(prog(lt, d * 0.28, d * 0.24)))
+  if (lt > d * 0.68) x = lerp(0.5, 0, easeInOut(prog(lt, d * 0.68, d * 0.2)))
+  const W = story.layout ? story.layout.width : 1080
+  const fade = 1 - prog(t, sc.end - 0.15, 0.15)
+  $('#reveal').style.clipPath = `inset(0 ${((1 - x) * 100).toFixed(2)}% 0 0)`
+  $('#reveal').style.opacity = 1
+  const line = $('#rvline')
+  line.style.left = `${x * W}px`
+  line.style.opacity = (x > 0.002 && x < 0.998 ? 1 : 0) * fade
+  const lb = $('#rvlab-b')
+  const la = $('#rvlab-a')
+  lb.style.left = `${(x * W) / 2}px`
+  la.style.left = `${((1 + x) * W) / 2}px`
+  const intro = easeOut(prog(lt, 0.1, 0.35))
+  lb.style.opacity = clamp((x - 0.12) * 5) * intro * fade
+  la.style.opacity = clamp((0.88 - x) * 5) * fade
+  return pending
+}
+
 // ---------- footage ----------
 // Scene i shows on layer i % 2; the next scene fades in over the last XFADE seconds,
 // and every clip slowly zooms (in on even scenes, out on odd ones) for a moving camera.
@@ -378,7 +421,9 @@ function poseFootage(t) {
   if (next && next.bg && t > cur.end - XFADE) {
     const img = (i + 1) % 2 ? b : a
     const p = easeInOut(prog(t, cur.end - XFADE, XFADE))
-    pending.push(setLayer(img, next.bg, 0, next.end - next.start, i + 1, p, 2))
+    // a before/after shot comes in on its "before" picture, which the reveal then uncovers
+    const nbg = next.bg.before ? { kind: 'image', src: next.bg.before } : next.bg
+    pending.push(setLayer(img, nbg, 0, next.end - next.start, i + 1, p, 2))
     used.add(img)
   }
   for (const img of [a, b]) if (!used.has(img)) img.style.opacity = 0
@@ -426,7 +471,7 @@ window.setup = function (s) {
   stage.innerHTML = ''
   $('#caption').dataset.key = ''
   $('#subtitle').dataset.key = ''
-  document.body.classList.remove('drama', 'cartoon', 'ad', 'ending', 'has-footage')
+  document.body.classList.remove('drama', 'cartoon', 'ad', 'beforeafter', 'ending', 'has-footage')
   XFADE = 0.35
   if (s.mode === 'race') {
     return document.fonts.ready.then(() => document.fonts.load('700 40px Readex')).then(() => window.Race.setup(s)).then(() => true)
@@ -434,8 +479,9 @@ window.setup = function (s) {
   if (s.mode === 'drama') {
     document.body.classList.add('drama', 'has-footage')
     if (s.genre === 'cartoon') document.body.classList.add('cartoon')
-    if (s.genre === 'ad') {
+    if (s.genre === 'ad' || s.genre === 'beforeafter') {
       document.body.classList.add('ad')
+      if (s.genre === 'beforeafter') document.body.classList.add('beforeafter')
       const card = s.end_card || {}
       ;['brand', 'price', 'cta'].forEach((k) => ($('#endcard .' + k).textContent = card[k] || ''))
     }
@@ -470,8 +516,9 @@ window.renderAt = function (t) {
   }
   if (story.mode === 'drama') {
     poseSubtitle(t)
-    if (story.genre === 'ad') poseAd(t)
+    if (story.genre === 'ad' || story.genre === 'beforeafter') poseAd(t)
     const pending = poseFootage(t)
+    if (story.genre === 'beforeafter') { const r = poseReveal(t); if (r) pending.push(r) }
     return pending.length ? Promise.all(pending).then(() => true) : true
   }
   const scenes = story.shots
