@@ -1,7 +1,9 @@
+import json
+from typing import Any
 from urllib.parse import quote
 
-from fastapi import APIRouter, Depends
-from fastapi.responses import PlainTextResponse
+from fastapi import APIRouter, Body, Depends, Query
+from fastapi.responses import PlainTextResponse, Response
 from sqlmodel import Session
 
 from app.core.db import get_session
@@ -66,3 +68,35 @@ def get_kinds(s: Session = Depends(get_session)):
 @router.get("/icons")
 def get_icons():
     return ok(storyboard.icons())
+
+
+@router.get("/kinds/export")
+def export_kinds(ids: str = Query(""), s: Session = Depends(get_session)):
+    """Download the user's templates (all, or the comma-separated ids) as a JSON file."""
+    wanted = [i for i in ids.split(",") if i]
+    data = kinds.export_file(studio.get_studio(s)["kinds"], wanted)
+    if not data["kinds"]:
+        raise AppError("not_found", "لا توجد قوالب للتصدير", 404)
+    return Response(
+        json.dumps(data, ensure_ascii=False, indent=2),
+        media_type="application/json; charset=utf-8",
+        # No filename here: browsers drop a non-ASCII filename*, and a header name would override
+        # the UI's download="<template name>.json".
+        headers={"Content-Disposition": "attachment"},
+    )
+
+
+@router.post("/kinds/import")
+def import_kinds(payload: Any = Body(...), s: Session = Depends(get_session)):
+    """Add the templates of an exported file to the user's own (new ids, renamed if the name is taken)."""
+    current = studio.get_studio(s)["kinds"]
+    merged, added, skipped = kinds.merge_import(current, payload)
+    if not added:
+        if len(current) >= kinds.MAX_CUSTOM:
+            raise AppError("full", f"وصلت للحد الأقصى ({kinds.MAX_CUSTOM} قالبًا). احذف قالبًا ثم استورد.", 400)
+        raise AppError("invalid", "الملف لا يحوي قوالب صالحة", 400)
+    studio.patch_studio(s, {"kinds": merged})
+    msg = f"استُورد {len(added)} قالب" if len(added) > 1 else f"استُورد القالب «{added[0]}»"
+    if skipped:
+        msg += f"، وتُخطّي {skipped}"
+    return ok({"added": added, "skipped": skipped, "kinds": merged}, msg)

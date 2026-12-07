@@ -51,6 +51,10 @@
    معرّف `c_…`). `all_kinds()` يدمجها مع المدمجة، و`theme_from_accent` يشتق الخلفية والورق من اللون.
    `GET /api/studio/kinds` يعطي القوالب الخاصة والمدمجة بالشكل القابل للتعديل (للنسخ)، و`GET /api/studio/icons` الأيقونات.
    القالب المحذوف يرجع فيديوهاته إلى `explainer` (`kinds.valid`).
+   التصدير: `GET /api/studio/kinds/export?ids=…` يعطي `{"type": "channel-studio/video-templates", "version": 1, "kinds": [...]}`
+   بلا المعرّفات (`kinds.export_file`). الاسم يضعه زر الواجهة (`download="…"`)، لأن المتصفحات تُسقط `filename*` غير اللاتيني.
+   الاستيراد: `POST /api/studio/kinds/import` يقبل الملف أو قائمة أو قالبًا واحدًا (`kinds.merge_import`): معرّفات جديدة دائمًا،
+   ورقم للاسم المكرر، وما زاد على `MAX_CUSTOM` يُتخطّى.
 7. **الصيغ** (`app/services/formats.py`، عمود `video.format`): لكل صيغة مقاس الإطار، والمنصات المناسبة، وتخطيط القالب
    المتحرك (`motion`: لوحة تخطيط تُصغَّر بـ `scale` داخل الإطار، ومواضع الشارة واللقطات والترجمة بالبكسل)،
    وتخطيط الفيديو الكلاسيكي (`classic`: نسب من الارتفاع). `formats.layout` يصل إلى القالب داخل `story.layout`

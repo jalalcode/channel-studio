@@ -191,6 +191,46 @@ def sanitize_custom(raw: Any) -> list[dict[str, Any]]:
     return out
 
 
+EXPORT_TYPE = "channel-studio/video-templates"
+
+
+def export_file(custom: list[dict[str, Any]], ids: list[str] | None = None) -> dict[str, Any]:
+    """The shareable file: the chosen kinds without their local ids."""
+    chosen = [c for c in custom if not ids or c["id"] in ids]
+    return {"type": EXPORT_TYPE, "version": 1,
+            "kinds": [{k: v for k, v in c.items() if k != "id"} for c in chosen]}
+
+
+def merge_import(custom: list[dict[str, Any]], payload: Any) -> tuple[list[dict[str, Any]], list[str], int]:
+    """Add the kinds of an exported file (or a bare list / single kind) to the user's own.
+
+    Imported kinds always get new ids; a name already taken gets a number. Returns
+    (new custom list, names added, entries skipped).
+    """
+    if isinstance(payload, dict) and isinstance(payload.get("kinds"), list):
+        raw = payload["kinds"]
+    elif isinstance(payload, list):
+        raw = payload
+    elif isinstance(payload, dict) and "scenes" in payload:
+        raw = [payload]
+    else:
+        raw = []
+    entries = [{k: v for k, v in e.items() if k != "id"} if isinstance(e, dict) else e for e in raw]
+    clean = sanitize_custom(entries)
+    names = {c["name"] for c in custom}
+    room = max(0, MAX_CUSTOM - len(custom))
+    added: list[dict[str, Any]] = []
+    for c in clean[:room]:
+        name, n = c["name"], 2
+        while name in names:
+            suffix = f" ({n})"
+            name, n = c["name"][: 24 - len(suffix)] + suffix, n + 1
+        names.add(name)
+        added.append({**c, "name": name})
+    merged = sanitize_custom(custom + added)  # also guarantees unique ids
+    return merged, [c["name"] for c in added], len(raw) - len(added)
+
+
 def _custom() -> list[dict[str, Any]]:
     from sqlmodel import Session
 

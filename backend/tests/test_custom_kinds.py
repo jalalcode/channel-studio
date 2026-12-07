@@ -74,3 +74,40 @@ def _use_recipe(client):
     data(client.patch("/api/studio", json={"kinds": []}))
     assert kinds.valid(kid) == kinds.DEFAULT
     assert all(k["id"] != kid for k in data(client.get("/api/meta"))["data"]["kinds"])
+
+
+def test_merge_import_renames_and_new_ids():
+    mine = kinds.sanitize_custom([{**RECIPE, "id": "c_mine"}])
+    file = kinds.export_file(mine)
+    assert file["type"] == kinds.EXPORT_TYPE and "id" not in file["kinds"][0]
+    merged, added, skipped = kinds.merge_import(mine, file)
+    assert added == ["وصفة (2)"] and skipped == 0
+    assert len({c["id"] for c in merged}) == 2 and merged[0]["id"] == "c_mine"
+    # bare list, single kind, junk
+    assert kinds.merge_import([], [RECIPE, "x", {"name": "a"}])[1:] == (["وصفة"], 2)
+    assert kinds.merge_import([], RECIPE)[1] == ["وصفة"]
+    assert kinds.merge_import([], {"hello": 1})[1] == []
+    full = kinds.sanitize_custom([{**RECIPE, "name": f"ق{i}"} for i in range(kinds.MAX_CUSTOM)])
+    assert kinds.merge_import(full, RECIPE)[1:] == ([], 1)
+
+
+def test_export_import_api(client):
+    assert data(client.patch("/api/studio", json={"kinds": [RECIPE]}))["success"]
+    try:
+        r = client.get("/api/studio/kinds/export")
+        assert r.status_code == 200 and "attachment" in r.headers["content-disposition"]
+        file = r.json()
+        assert [k["name"] for k in file["kinds"]] == ["وصفة"]
+        kid = data(client.get("/api/studio/kinds"))["data"]["custom"][0]["id"]
+        assert client.get(f"/api/studio/kinds/export?ids={kid}").json()["kinds"][0]["icon"] == "chef-hat"
+        assert client.get("/api/studio/kinds/export?ids=c_none").status_code == 404
+
+        res = data(client.post("/api/studio/kinds/import", json=file))
+        assert res["success"] and res["data"]["added"] == ["وصفة (2)"]
+        names = [k["name"] for k in data(client.get("/api/meta"))["data"]["kinds"]]
+        assert "وصفة" in names and "وصفة (2)" in names
+
+        bad = client.post("/api/studio/kinds/import", json={"nope": 1})
+        assert bad.status_code == 400 and not bad.json()["success"]
+    finally:
+        data(client.patch("/api/studio", json={"kinds": []}))

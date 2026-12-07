@@ -32,3 +32,4 @@ export async function api(path, { method = 'GET', body } = {}) {
 
 export const mediaUrl = (path) => (path ? BASE + path : null)
 export const fileUrl = (name) => `${BASE}/api/studio/files/${encodeURIComponent(name)}`
+export const kindsExportUrl = (ids = []) => `${BASE}/api/studio/kinds/export${ids.length ? `?ids=${ids.map(encodeURIComponent).join(',')}` : ''}`
