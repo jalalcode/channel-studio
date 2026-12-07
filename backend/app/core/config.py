@@ -31,7 +31,7 @@ class Settings(BaseSettings):
     # Video: motion = animated scenes drawn in headless Chromium (needs `playwright install chromium`),
     # classic = one still per scene. Motion falls back to classic if Chromium can't start.
     video_style: str = "motion"  # motion | classic
-    accent_color: str = "#E8744F"
+    accent_color: str = ""  # empty: each video template has its own colour
     chromium_path: str = ""  # optional: a Chromium binary to use instead of Playwright's own
 
     # Real footage behind the motion scenes: Pexels videos (photos as fallback). Free key: pexels.com/api

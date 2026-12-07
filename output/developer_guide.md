@@ -36,7 +36,21 @@
    و`render_frames` يقسّم الإطارات على عدة متصفحات بالتوازي (نصف الأنوية، حتى 4)، كل واحد يمرر لقطات JPEG
    إلى ffmpeg خاص به، ثم تُدمج الأجزاء مع الصوت. يعمل في عملية فرعية (`python -m app.motion.cli`)
    لأن Playwright لا يعمل داخل حلقة uvicorn على ويندوز. إن فشل المتصفح يرجع `jobs._render` للفيديو الكلاسيكي مع رسالة.
-5. **اللقطات الحقيقية** (`app/services/broll.py`، عند وجود `PEXELS_API_KEY`): لكل مشهد عبارة بحث إنجليزية `broll`
+5. **محرر اللقطات** (`app/services/shots.py` + `frontend/src/components/ShotEditor.jsx`, `ShotPreview.jsx`): في مرحلة الرندر
+   يعدّل المستخدم القسم ونوع كل لقطة ونصوصها وكلمة بدايتها. المعاينة الحية هي القالب نفسه (`/motion/template.html`
+   في iframe، والخطوط من `/motion-fonts/`) يُستدعى فيه `setup` ثم `renderAt` في حلقة، فما يُرى هو ما سيُرسم.
+   كل تعديل يمر على `POST …/storyboard/preview` (نفس `sanitize_scene`). الحفظ يكتب `by: "manual"` ببصمة السكربت
+   وحده، فيبقى حتى يتغير السكربت، ويلغي الفيديو المولّد (والموافقة) ويرجع المرحلة 5 إلى 4.
+   التوقيت من كلمات الصوت إن وُجد صوت حالي، وإلا تقدير (`WORD_SECONDS`).
+6. **أنواع الفيديو** (`app/services/kinds.py`، عمود `video.kind`): كل نوع يعطي هيكل المشاهد (`starter_script`)،
+   وتوجيهًا للكاتب (`ai.script`) والمسوّق (`ai.ideas`) والمصمم (`ai.storyboard`)، وخيارات التصميم التلقائي (`auto`)،
+   وألوان القالب (`theme`: `accent`, `bg-1..3`, `paper` تصير متغيرات CSS في `setup`). النوع جزء من بصمة التصميم والفيديو.
+   الأعمدة الجديدة تُضاف لقواعد البيانات القديمة في `db._add_missing_columns`.
+7. **الصيغ** (`app/services/formats.py`، عمود `video.format`): لكل صيغة مقاس الإطار، والمنصات المناسبة، وتخطيط القالب
+   المتحرك (`motion`: لوحة تخطيط تُصغَّر بـ `scale` داخل الإطار، ومواضع الشارة واللقطات والترجمة بالبكسل)،
+   وتخطيط الفيديو الكلاسيكي (`classic`: نسب من الارتفاع). `formats.layout` يصل إلى القالب داخل `story.layout`
+   فيضبط متغيرات CSS (`--w`, `--h`, `--lw`, `--lh`, `--ls`, `--chip-top`…)، والمتصفح يفتح بمقاس الصيغة.
+8. **اللقطات الحقيقية** (`app/services/broll.py`، عند وجود `PEXELS_API_KEY`): لكل مشهد عبارة بحث إنجليزية `broll`
    (يكتبها Claude في الـ storyboard، وإلا `storyboard.guess_broll` من كلمات مفتاحية). يُبحث عن فيديو عمودي في Pexels
    (`pick_video`/`pick_file`: غير مستعمل في نفس الفيديو، طوله يكفي، ارتفاعه الأقرب لـ 1920)، وإلا صورة.
    التحميل مخزّن في `media/broll/` لكل الفيديوهات. يُقطَّع طول المشهد إلى JPEG بـ 15fps و720×1280 في
@@ -44,13 +58,18 @@
    في القالب طبقتا `<img>` (`#fa`/`#fb`) بالتناوب: تبديل الإطار حسب الزمن، تلاشٍ متقاطع 0.35ث بين المشاهد،
    وتقريب/تحريك بطيء. `renderAt` يرجع Promise ينتظر `img.decode()` قبل اللقطة. `#footage` له `z-index: 0`
    (سياق تكديس خاص) حتى تبقى الطبقتان خلف المشاهد.
-6. **الترجمة**: `groupWords` يقسم كلمات المشهد إلى عبارات (3 كلمات أو 17 حرفًا كحد أقصى، والفصل عند علامات الترقيم)،
+9. **الترجمة**: `groupWords` يقسم كلمات المشهد إلى عبارات (3 كلمات أو 17 حرفًا كحد أقصى، والفصل عند علامات الترقيم)،
    وتُعرض عبارة واحدة كبيرة (104px بإطار أسود)، والكلمة المنطوقة بلون `--accent` والقادمة باهتة.
-7. **الصوت** (`app/services/soundtrack.py`): `mix` = الراوي + موسيقى (ملف من `assets/music` يُختار بثبات حسب id الفيديو،
+10. **الصوت** (`app/services/soundtrack.py`): `mix` = الراوي + موسيقى (ملف من `assets/music` يُختار بثبات حسب id الفيديو،
    وإلا حلقة مولّدة بـ `aevalsrc` في `media/sound/`) مع `sidechaincompress` تحت الصوت وتلاشٍ في البداية والنهاية،
    + «ووش» (`anoisesrc` مفلتر) يبلغ ذروته عند بداية كل لقطة. كل ذلك بـ ffmpeg فقط، ثم يُمرَّر الناتج لـ `render_frames`.
 
-### الدراما التاريخية (`Video.kind == "drama"`)
+### نمط الإنتاج (`Video.mode`)
+عمود `mode` يختار طريقة الإنتاج: `motion` (موشن غرافيك، وهو وحده يستعمل `kind` و`format` ومحرر اللقطات)،
+و`drama` (دراما أو كرتون)، و`race` (سباق أعمدة). الدراما والسباق عموديان دائمًا (`format = "vertical"`)، وقصتهما
+تحمل `layout` الصيغة العمودية. نسخة قديمة من هذا الفرع كانت تخزن النمط في `kind`، و`db._add_missing_columns` ينقله إلى `mode`.
+
+### الدراما التاريخية (`Video.mode == "drama"`)
 - **السكربت** (`app/services/drama.py`): نص قابل للتعديل يُحلَّل بـ `parse` إلى `Drama(style, place, characters, shots)`.
   `problems` يرجع ما يمنع التوليد (لا لقطات، متكلم بلا سطر «الشخصية»)، ويمنع `advance` من مرحلة السكربت.
   `Drama.scenes()` يحوّل اللقطات إلى `Scene` فيعمل كود الصوت والتوقيت كما هو.
@@ -67,10 +86,10 @@
   `CARTOON_STYLE` وبرومتات بلا «realistic»، و«اللهجة:» تختار أصوات edge من `DIALECTS` (والراوي أيضًا)، و`PITCH` يرفع نبرة
   الحيوانات الصغيرة ويفرّق بين شخصيتين على نفس الصوت (`edge_pitch` → `edge_tts.Communicate(pitch=)`). القالب يضع
   `body.cartoon` (ترجمة أعلى الشاشة، بلا علامة مائية)، والموسيقى `mood="cartoon"`. `ai.drama_script(genre=, dialect=)`.
-- **قاعدة البيانات**: أعمدة `kind` و`animate` و`genre` جديدة؛ `db._add_missing_columns` يضيفهما لقاعدة موجودة (لأن `create_all` لا يعدّل الجداول).
+- **قاعدة البيانات**: أعمدة `mode` و`animate` و`genre` جديدة؛ `db._add_missing_columns` يضيفها لقاعدة موجودة (لأن `create_all` لا يعدّل الجداول).
   تغيير `animate` يلغي الفيديو فقط (الصوت يبقى).
 
-### سباق الأعمدة (`Video.kind == "race"`)
+### سباق الأعمدة (`Video.mode == "race"`)
 - **البيانات** (`app/services/race.py`): `parse` يقرأ أسطر الإعداد (في أي مكان) ثم جدول CSV/TSV/«;»، عريض أو طويل
   (يُحوَّل)، مع أرقام عربية وفواصل آلاف، و`_fill` يكمل الفجوات. `errors` يمنع `advance` من مرحلة السكربت.
 - **الأعلام**: `app/motion/flags/*.svg` (flag-icons، MIT) و`flags.json` (لون كل علم الغالب + أسماء الدول بالعربية
@@ -127,7 +146,7 @@ npm run build                          # dist/ ، يقدّمه الـ backend ت
 | `ELEVENLABS_API_KEY`, `ELEVENLABS_VOICE_ID` | صوت ElevenLabs |
 | `EDGE_VOICE` | صوت edge-tts، الافتراضي `ar-SA-HamedNeural` |
 | `VIDEO_STYLE` | `motion` (الافتراضي) أو `classic` |
-| `ACCENT_COLOR` | لون الفيديو المتحرك، الافتراضي `#E8744F` |
+| `ACCENT_COLOR` | فارغ (الافتراضي): كل نوع فيديو بلونه. أو لون ثابت مثل `#E8744F` لكل الفيديوهات |
 | `CHROMIUM_PATH` | اختياري: متصفح Chromium بدل متصفح Playwright (مثلًا إن اختلف إصداره) |
 | `PEXELS_API_KEY` | يفعّل لقطات الفيديو الحقيقية خلف المشاهد. `BROLL=false` يوقفها مع وجود المفتاح |
 | `FAL_KEY` | يفعّل صور الدراما وتحريكها عبر fal.ai. بدونه صور مؤقتة |
@@ -148,6 +167,7 @@ npm run build                          # dist/ ، يقدّمه الـ backend ت
 | `app/services/tts.py` | `synthesize_scenes` | صوت لكل مشهد مع سلسلة بدائل | مشاهد، مجلد | مسارات mp3، المزوّد المستعمل |
 | `app/services/tts.py` | `words_from_alignment`, `estimate_words`, `load_words` | توقيت الكلمات لكل مقطع | توقيت الحروف / نص ومدة | `[{w,s,e}]` |
 | `app/services/storyboard.py` | `design`, `automatic`, `sanitize_scene` | لقطات كل مشهد (Claude أو تلقائي) | مشاهد | `[{section, beats}]` |
+| `app/services/shots.py` | `design`, `save_manual`, `timing`, `preview_story` | تخزين التصميم وتعديله يدويًا ومعاينته | فيديو، لقطات | لقطات، story |
 | `app/services/race.py` | `parse`, `story`, `seconds_per_period`, `flag_for` | بيانات سباق الأعمدة | نص | `Race` / story |
 | `app/motion/race.js` | `Race.setup`, `Race.pose` | رسم السباق داخل المتصفح | story، الزمن t | DOM |
 | `app/services/drama.py` | `parse`, `problems`, `cast_voices`, `shot_prompt` | صيغة سكربت الدراما والأصوات والبرومتات | نص | `Drama` |
@@ -166,7 +186,7 @@ npm run build                          # dist/ ، يقدّمه الـ backend ت
 | `frontend/src/components/StageAction.jsx` | `StageAction` | صندوق الإجراء لكل محطة، ومنه مشغّل الفيديو | video | JSX |
 
 نقاط الـ API: `GET/PATCH /api/studio`، `GET /api/studio/texts`، `GET /api/studio/files/{CLAUDE.md|produce.md}`،
-`GET/POST /api/videos`، `PATCH/DELETE /api/videos/{id}`، و`POST /api/videos/{id}/{template|advance|back|voice|render|approve-video|schedule|reopen|restore}`،
+`GET/POST /api/videos`، `PATCH/DELETE /api/videos/{id}`، و`POST /api/videos/{id}/{template|advance|back|voice|render|approve-video|schedule|reopen|restore}`، وتصميم اللقطات: `GET/PUT /api/videos/{id}/storyboard`، `POST …/storyboard/preview` (بلا حفظ)، `POST …/storyboard/regenerate`،
 `POST /api/ai/ideas`، `POST /api/ai/videos/{id}/script`، `GET /api/meta`، `GET /api/health`.
 
 ## نقاط التدخل اليدوي
@@ -178,6 +198,8 @@ npm run build                          # dist/ ، يقدّمه الـ backend ت
 | تغيير قاعدة البيانات | `backend/.env` → `DATABASE_URL` | الإنتاج | `postgresql+psycopg://...` (أضف `uv add psycopg[binary]`) |
 | CORS للإنتاج | `backend/.env` → `CORS_ORIGINS` | نشر الواجهة على نطاق آخر | `["https://studio.example.com"]` |
 | عنوان الـ API للواجهة | `frontend/.env` → `VITE_API_URL` | الواجهة على نطاق آخر | `https://api.example.com` |
+| صيغة جديدة | `backend/app/services/formats.py`: مدخل في `FORMATS` (المقاس زوجي، المنصات، `motion`، `classic`). `test_formats.py` يتحقق أن التخطيط داخل الإطار | مقاس لمنصة أخرى | `"story": {"size": (1080, 1920), ...}` |
+| نوع فيديو جديد (قالب) | `backend/app/services/kinds.py`: مدخل في `KINDS` (الاسم، المشاهد، توجيه الكاتب والمصمم، `auto`، `theme`). الواجهة تقرؤه من `/api/meta`، وأيقونته في `frontend/src/components/KindPicker.jsx` (`ICONS`) | نوع محتوى جديد للقناة | `"recipe": {"name": "وصفة", "scenes": [...], ...}` |
 | شكل الفيديو المتحرك | `backend/app/motion/motion.css` (ألوان، أحجام) و`motion.js` (`BUILD`/`POSE` لكل نوع، `ENTER`, `EXIT`, `SPEED`) | تخصيص هوية القناة | `ACCENT_COLOR=#4F8CE8` في `.env` |
 | نوع لقطة جديد | `motion.js` (`BUILD.x` و`POSE.x`) + `storyboard.py` (`TYPES`, `sanitize`) + وصفه في `ai.storyboard` | — | — |
 | أيقونات أخرى | `backend/scripts/build_icons.mjs` (`NAMES`) ثم `node backend/scripts/build_icons.mjs` | — | — |

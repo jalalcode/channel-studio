@@ -18,23 +18,28 @@ def init_db() -> None:
     _add_missing_columns()
 
 
-# Columns added after the first release: create_all() never alters an existing table.
-_NEW_COLUMNS = {"video": {"kind": "VARCHAR NOT NULL DEFAULT 'motion'", "animate": "BOOLEAN NOT NULL DEFAULT 0",
-                        "genre": "VARCHAR NOT NULL DEFAULT 'history'"}}
+# columns added after the first release: (table, column, SQL type and default)
+_NEW_COLUMNS = [
+    ("video", "kind", "VARCHAR NOT NULL DEFAULT 'explainer'"),
+    ("video", "format", "VARCHAR NOT NULL DEFAULT 'vertical'"),
+    ("video", "mode", "VARCHAR NOT NULL DEFAULT 'motion'"),
+    ("video", "animate", "BOOLEAN NOT NULL DEFAULT 0"),
+    ("video", "genre", "VARCHAR NOT NULL DEFAULT 'history'"),
+]
 
 
 def _add_missing_columns() -> None:
+    """create_all never alters an existing table, so add new columns to older databases here."""
     from sqlalchemy import inspect, text
 
     insp = inspect(engine)
     with engine.begin() as conn:
-        for table, cols in _NEW_COLUMNS.items():
-            if not insp.has_table(table):
-                continue
-            have = {c["name"] for c in insp.get_columns(table)}
-            for name, ddl in cols.items():
-                if name not in have:
-                    conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {name} {ddl}"))
+        for table, column, ddl in _NEW_COLUMNS:
+            if table in insp.get_table_names() and column not in {c["name"] for c in insp.get_columns(table)}:
+                conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {column} {ddl}"))
+        if "video" in insp.get_table_names():
+            # an early build kept the production mode in "kind", which now names the video template
+            conn.execute(text("UPDATE video SET mode = kind, kind = 'explainer' WHERE kind IN ('motion', 'drama', 'race')"))
 
 
 def get_session() -> Iterator[Session]:

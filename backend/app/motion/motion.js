@@ -375,11 +375,29 @@ function poseChip(t, idx) {
 // ---------- public ----------
 window.setup = function (s) {
   story = s
-  document.documentElement.style.setProperty('--accent', s.accent)
+  const root = document.documentElement.style
+  root.setProperty('--accent', s.accent)
+  // the template's mood: background tints and the paper colour of chips and captions
+  const th = s.theme || {}
+  ;['bg-1', 'bg-2', 'bg-3', 'paper'].forEach((k) => (th[k] ? root.setProperty('--' + k, th[k]) : root.removeProperty('--' + k)))
+  // the format: frame size and where the chip, the shots and the caption sit
+  const L = s.layout
+  const px = { w: 'width', h: 'height', lw: 'lw', lh: 'lh', 'chip-top': 'chip', 'scene-top': 'scene', 'scene-h': 'scene_h', 'caption-top': 'caption' }
+  Object.entries(px).forEach(([v, k]) => (L ? root.setProperty('--' + v, L[k] + 'px') : root.removeProperty('--' + v)))
+  L ? root.setProperty('--ls', L.scale) : root.removeProperty('--ls')
   const css = `@font-face{font-family:"Readex";font-weight:700;src:url("${s.fonts.bold}")}
     @font-face{font-family:"Readex";font-weight:500;src:url("${s.fonts.medium}")}`
-  document.head.appendChild(el('style', '', css))
+  // setup may run again (the editor's live preview): replace what the last call built
+  document.getElementById('fonts-css')?.remove()
+  const style = el('style', '', css)
+  style.id = 'fonts-css'
+  document.head.appendChild(style)
   const stage = $('#stage')
+  stage.innerHTML = ''
+  $('#caption').dataset.key = ''
+  $('#subtitle').dataset.key = ''
+  document.body.classList.remove('drama', 'cartoon', 'has-footage')
+  XFADE = 0.35
   if (s.mode === 'race') {
     return document.fonts.ready.then(() => document.fonts.load('700 40px Readex')).then(() => window.Race.setup(s)).then(() => true)
   }

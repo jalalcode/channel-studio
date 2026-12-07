@@ -13,16 +13,15 @@ from collections.abc import Callable
 from pathlib import Path
 
 from app.core.config import BASE_DIR, get_settings
-from app.services import storyboard
+from app.services import formats, storyboard
 
 HERE = Path(__file__).resolve().parent
 FPS = 30
-SIZE = (1080, 1920)
 MIN_SHOT = 1.1  # seconds: shorter beats are merged into the previous one
 
 
-def build_story(designs: list[dict], words: list[list[dict]], durations: list[float], accent: str,
-                backgrounds: list[dict | None] | None = None) -> dict:
+def build_story(designs: list[dict], words: list[list[dict]], durations: list[float], theme: dict | str,
+                fmt: str | None = None, backgrounds: list[dict | None] | None = None) -> dict:
     """Timeline with absolute times: one caption block per scene (with its footage), one shot per beat.
 
     A beat starts at its spoken word (from the voice timings); beats closer than MIN_SHOT
@@ -35,19 +34,22 @@ def build_story(designs: list[dict], words: list[list[dict]], durations: list[fl
         abs_words = [{"w": w["w"], "s": round(t + w["s"], 3), "e": round(t + w["e"], 3)} for w in ws]
         captions.append({"start": round(t, 3), "end": round(t + d, 3), "words": abs_words, "bg": bg})
         starts = []
-        for b in design["beats"]:
+        for j, b in enumerate(design["beats"]):
             at = t if not starts else (abs_words[b["word"]]["s"] if b["word"] < len(abs_words) else None)
             if at is None or (starts and at - starts[-1][0] < MIN_SHOT) or at > t + d - MIN_SHOT / 2:
                 continue
-            starts.append((at, b))
-        for k, (at, b) in enumerate(starts):
+            starts.append((at, j, b))
+        for k, (at, j, b) in enumerate(starts):
             end = starts[k + 1][0] if k + 1 < len(starts) else t + d
             visual = {key: val for key, val in b.items() if key != "word"}
             shots.append({"start": round(at, 3), "end": round(end, 3), "section": design["section"],
-                          "design": visual})
+                          "scene": len(captions) - 1, "beat": j, "design": visual})
         t += d
+    theme = {"accent": theme} if isinstance(theme, str) else theme
     return {
-        "accent": accent,
+        "accent": theme["accent"],
+        "theme": theme,
+        "layout": formats.layout(fmt),
         "duration": round(t, 3),
         "fonts": {
             "bold": (s.fonts_dir / "ReadexPro-Bold.ttf").resolve().as_uri(),
@@ -74,6 +76,8 @@ def build_drama_story(shots: list, words: list[list[dict]], durations: list[floa
         "mode": "drama",
         "genre": genre,
         "accent": accent,
+        "theme": {"accent": accent},
+        "layout": formats.layout("vertical"),  # drama pictures are made 9:16
         "duration": round(t, 3),
         "watermark": watermark,
         "fonts": {
@@ -121,7 +125,8 @@ def _render_range(story: dict, first: int, last: int, out: Path, tick: Callable[
             if s.chromium_path:
                 launch["executable_path"] = s.chromium_path
             browser = p.chromium.launch(**launch)
-            page = browser.new_page(viewport={"width": SIZE[0], "height": SIZE[1]}, device_scale_factor=1)
+            size = {"width": story["layout"]["width"], "height": story["layout"]["height"]}
+            page = browser.new_page(viewport=size, device_scale_factor=1)
             page.goto((HERE / "template.html").as_uri())
             page.evaluate("s => window.setup(s)", story)
             cdp = page.context.new_cdp_session(page)

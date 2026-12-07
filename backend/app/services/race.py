@@ -25,6 +25,8 @@ from dataclasses import dataclass, field
 from functools import lru_cache
 from pathlib import Path
 
+from app.services import formats
+
 FLAGS_DIR = Path(__file__).resolve().parent.parent / "motion" / "flags"
 FLAGS_JSON = FLAGS_DIR.parent / "flags.json"
 PALETTE = ["#e8744f", "#4f8be8", "#f2c14e", "#3fb68b", "#b06ee8", "#e85a7a", "#4fc3e8", "#9bc53d",
@@ -206,6 +208,8 @@ def story(r: Race, target: float, accent: str, fonts: dict, watermark: str = "")
     return {
         "mode": "race",
         "accent": accent,
+        "theme": {"accent": accent},
+        "layout": formats.layout("vertical"),  # the race is laid out for 9:16
         "fonts": fonts,
         "watermark": watermark,
         "duration": round(duration, 3),

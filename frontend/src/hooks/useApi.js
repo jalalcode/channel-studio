@@ -53,6 +53,8 @@ export function useVideoAction() {
       } else {
         replaceVideo(qc, data)
       }
+      // script, voice, template or video changes can all change the shot design or its timings
+      qc.invalidateQueries({ queryKey: ['storyboard', data.id] })
       if (vars.toast !== false && message && vars.method !== 'PATCH') showToast(message)
       qc.invalidateQueries({ queryKey: ['texts'] })
     },
@@ -64,8 +66,8 @@ export function useCreateVideo() {
   const qc = useQueryClient()
   const { select, setFilter, showToast } = useUi.getState()
   return useMutation({
-    mutationFn: ({ title, kind = 'motion', genre = 'history' }) =>
-      api('/api/videos', { method: 'POST', body: { title, kind, genre } }).then((r) => r.data),
+    mutationFn: ({ title, kind, format, mode = 'motion', genre = 'history' }) =>
+      api('/api/videos', { method: 'POST', body: { title, kind, format, mode, genre } }).then((r) => r.data),
     onSuccess: (v) => {
       replaceVideo(qc, v)
       select(v.id)
@@ -80,7 +82,8 @@ export function useAiIdeas() {
   const qc = useQueryClient()
   const { select, setFilter, showToast } = useUi.getState()
   return useMutation({
-    mutationFn: () => api('/api/ai/ideas', { method: 'POST' }),
+    mutationFn: ({ kind, format } = {}) =>
+      api(`/api/ai/ideas?${new URLSearchParams({ ...(kind && { kind }), ...(format && { format }) })}`, { method: 'POST' }),
     onSuccess: ({ data, message }) => {
       qc.setQueryData(['videos'], (old = []) => [...data, ...old])
       if (data[0]) select(data[0].id)

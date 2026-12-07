@@ -192,7 +192,7 @@ def test_motion_render_with_footage(tmp_path):
     bg = broll.background("video", clip, 1.5, tmp_path / "frames")
     assert bg["kind"] == "frames" and bg["count"] >= 15
     designs = [{"section": "", "broll": "x", "beats": [{"word": 0, "type": "title", "text": "عنوان", "accent": ""}]}]
-    story = build_story(designs, [tts.estimate_words("كلمة كلمة كلمة", 0.8)], [1.0], "#E8744F", [bg])
+    story = build_story(designs, [tts.estimate_words("كلمة كلمة كلمة", 0.8)], [1.0], "#E8744F", backgrounds=[bg])
     audio = tmp_path / "a.mp3"
     media_tools.silence(audio, 1.0)
     out = tmp_path / "v.mp4"

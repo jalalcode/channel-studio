@@ -85,7 +85,7 @@ def wait_job(client, vid, timeout=240):
 
 @pytest.mark.skipif(not _motion_ready(), reason="Chromium for Playwright is not installed")
 def test_race_pipeline_needs_no_voice(client):
-    v = data(client.post("/api/videos", json={"title": "أكثر الدول زيارة", "kind": "race"}))["data"]
+    v = data(client.post("/api/videos", json={"title": "أكثر الدول زيارة", "mode": "race"}))["data"]
     vid = v["id"]
     v = data(client.post(f"/api/videos/{vid}/template"))["data"]
     assert v["race"]["items"] == 14 and v["race"]["problems"] == []

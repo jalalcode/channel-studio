@@ -7,6 +7,6 @@ export default defineConfig(({ mode }) => {
   const target = env.VITE_BACKEND_URL || 'http://127.0.0.1:8000'
   return {
     plugins: [react(), tailwindcss()],
-    server: { proxy: { '/api': target, '/media': target } },
+    server: { proxy: { '/api': target, '/media': target, '/motion': target } },
   }
 })

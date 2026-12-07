@@ -11,7 +11,8 @@ from sqlmodel import Session
 from app.core.config import get_settings
 from app.core.db import engine
 from app.models import Video
-from app.services import broll, drama, drama_media, media_tools, race, render, soundtrack, storyboard, studio, texts, tts
+from app.services import (broll, drama, drama_media, media_tools, race, render, shots, soundtrack, storyboard, studio,
+                          tts)
 from app.services.script_parser import parse_script, script_hash
 
 log = logging.getLogger(__name__)
@@ -70,7 +71,7 @@ async def _guard(video_id: str, coro) -> None:
 
 def _scenes(v: Video):
     """(scenes, one voice per scene or None, the parsed drama or None) for either kind of video."""
-    if v.kind == "drama":
+    if v.mode == "drama":
         d = drama.parse(v.script)
         if probs := drama.problems(d):
             raise ValueError(" ".join(probs))
@@ -115,23 +116,6 @@ async def _voice(video_id: str) -> None:
     _update(video_id, job_status="done", job_progress=1.0, job_message=_voice_note(provider))
 
 
-async def _design(v: Video, st: dict, scenes) -> tuple[list[dict], str]:
-    """Scene designs, cached next to the media until the script (or the AI setting) changes."""
-    use_ai = get_settings().ai_on
-    h = script_hash(v.script, "ai" if use_ai else "auto", storyboard.VERSION)
-    path = video_dir(v.id) / "storyboard.json"
-    try:
-        cached = json.loads(path.read_text(encoding="utf-8"))
-        if cached.get("hash") == h and len(cached.get("scenes", [])) == len(scenes):
-            return cached["scenes"], cached.get("by", "auto")
-    except (OSError, ValueError):
-        pass
-    designs, by = await storyboard.design(scenes, texts.claude_md(st), use_ai)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps({"hash": h, "by": by, "scenes": designs}, ensure_ascii=False), encoding="utf-8")
-    return designs, by
-
-
 async def _render_motion(video_id: str, v: Video, st: dict, scenes, clips: list[Path], durations: list[float],
                          out: Path, notes: list[str]) -> str:
     """Animated video: footage + motion scenes + captions, over narration, music and effects.
@@ -140,7 +124,7 @@ async def _render_motion(video_id: str, v: Video, st: dict, scenes, clips: list[
 
     base = video_dir(v.id)
     _update(video_id, job_message="يصمم المشاهد…", job_progress=0.36)
-    designs, by = await _design(v, st, scenes)
+    designs, by = await shots.design(v, st, scenes)
 
     footage = base / "footage"
     shutil.rmtree(footage, ignore_errors=True)
@@ -157,7 +141,7 @@ async def _render_motion(video_id: str, v: Video, st: dict, scenes, clips: list[
             notes.append(f"لم توجد لقطات فيديو لـ {failed} من {len(scenes)} مشاهد، فظهرت بالخلفية الداكنة.")
 
     words = [tts.load_words(c, sc.narration, d - 0.4) for c, sc, d in zip(clips, scenes, durations)]
-    story = motion.build_story(designs, words, durations, get_settings().accent_color, backgrounds)
+    story = motion.build_story(designs, words, durations, shots.story_theme(v), v.format, backgrounds)
     story_path = base / "story.json"
     story_path.write_text(json.dumps(story, ensure_ascii=False), encoding="utf-8")
     narration = base / "narration_timeline.wav"
@@ -187,7 +171,7 @@ async def _render_classic(video_id: str, v: Video, st: dict, scenes, clips: list
     """One still per scene with a slow zoom (no browser needed)."""
     base = video_dir(v.id)
     _update(video_id, job_message="يرسم المشاهد…", job_progress=0.36)
-    frames = await asyncio.to_thread(render.draw_frames, scenes, base / "frames", st["channel"]["name"])
+    frames = await asyncio.to_thread(render.draw_frames, scenes, base / "frames", st["channel"]["name"], v.format)
     seg_dir = base / "segments"
     if seg_dir.exists():
         shutil.rmtree(seg_dir)
@@ -197,7 +181,7 @@ async def _render_classic(video_id: str, v: Video, st: dict, scenes, clips: list
         _update(video_id, job_message=f"يرندر المشهد {i + 1} من {len(scenes)}…",
                 job_progress=0.4 + 0.55 * i / len(scenes))
         seg = seg_dir / f"seg_{i:02d}.mp4"
-        await asyncio.to_thread(render.encode_segment, fr, au, sec, seg)
+        await asyncio.to_thread(render.encode_segment, fr, au, sec, seg, v.format)
         segments.append(seg)
     _update(video_id, job_message="يجمع الفيديو…", job_progress=0.96)
     await asyncio.to_thread(render.concat_segments, segments, out)
@@ -283,7 +267,7 @@ async def _render_race(video_id: str, v: Video, st: dict) -> None:
 
 async def _render(video_id: str) -> None:
     v, st = _load(video_id)
-    if v.kind == "race":
+    if v.mode == "race":
         await _render_race(video_id, v, st)
         return
     scenes, _, parsed = _scenes(v)
@@ -293,8 +277,9 @@ async def _render(video_id: str) -> None:
     clips, provider = await _ensure_voice(v, 0.02, 0.35)
     durations = await asyncio.to_thread(render.scene_durations, clips)
 
-    style = "drama" if v.kind == "drama" else get_settings().video_style
-    h = script_hash(v.script, st["channel"]["name"], provider, style, "animate" if v.animate else "")
+    style = "drama" if v.mode == "drama" else get_settings().video_style
+    h = script_hash(v.script, st["channel"]["name"], provider, style, v.kind, v.format,
+                    "animate" if v.animate else "")
     out = base / f"video_{h}_{int(time.time())}.mp4"  # new URL per render, so browsers never show a cached copy
     for old in base.glob("video_*.mp4"):
         old.unlink(missing_ok=True)
@@ -335,3 +320,8 @@ def reset_interrupted() -> None:
 
 def remove_media(video_id: str) -> None:
     shutil.rmtree(video_dir(video_id), ignore_errors=True)
+
+
+def remove_video_files(video_id: str) -> None:
+    for old in video_dir(video_id).glob("video_*.mp4"):
+        old.unlink(missing_ok=True)

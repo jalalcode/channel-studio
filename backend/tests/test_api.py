@@ -116,3 +116,42 @@ def test_fonts_draw_arabic_without_raqm():
         reshaped = frames._reshaper().reshape("الذكاء الاصطناعي لا يتوقف")
         for ch in set(reshaped) - {" "}:
             assert bytes(f.getmask(ch)) != missing, f"{weight}: no glyph for U+{ord(ch):04X}"
+
+
+def test_shot_editor_storyboard(client):
+    vid = data(client.post("/api/videos", json={"title": "تصميم اللقطات"}))["data"]["id"]
+    client.patch(f"/api/videos/{vid}", json={"script": "مشهد 1: عندك ساعة ضايعة كل يوم خلني أوريك كيف | على الشاشة: ساعة"})
+    assert data(client.get(f"/api/videos/{vid}/storyboard"))["error"] == "not_approved"
+    client.post(f"/api/videos/{vid}/advance")  # -> script
+    client.post(f"/api/videos/{vid}/advance")  # -> approval
+    client.patch(f"/api/videos/{vid}", json={"checks": [True, True, True]})
+    client.post(f"/api/videos/{vid}/advance")  # -> voice (stage 3)
+
+    sb = data(client.get(f"/api/videos/{vid}/storyboard"))["data"]
+    assert sb["by"] == "auto" and sb["timing"] == "estimate"
+    assert sb["scenes"][0]["words"][0] == "عندك" and "checklist" in sb["types"] and "mic" in sb["icons"]
+    assert sb["story"]["fonts"]["bold"].startswith("/motion-fonts/")
+
+    edited = [{"section": "البداية", "beats": [
+        {"word": 0, "type": "stat", "value": "٢٤", "text": "ساعة في اليوم"},
+        {"word": 5, "type": "checklist", "text": "قائمة", "items": ["أول", "ثاني", "  "]},
+        {"word": 99, "type": "bogus", "text": "x"},  # out of range: clamped to the last word
+    ]}]
+    prev = data(client.post(f"/api/videos/{vid}/storyboard/preview", json={"scenes": edited}))["data"]
+    assert [b["type"] for b in prev["scenes"][0]["beats"]] == ["stat", "checklist", "title"]
+    assert prev["scenes"][0]["beats"][1]["items"] == ["أول", "ثاني"]
+    assert prev["scenes"][0]["beats"][2]["word"] == 7
+
+    saved = data(client.put(f"/api/videos/{vid}/storyboard", json={"scenes": edited}))["data"]
+    assert saved["by"] == "manual" and saved["scenes"][0]["section"] == "البداية"
+    again = data(client.get(f"/api/videos/{vid}/storyboard"))["data"]
+    assert again["by"] == "manual" and again["scenes"][0]["beats"][0]["value"] == "٢٤"
+
+    # a new script drops the hand-made design
+    client.patch(f"/api/videos/{vid}", json={"script": "مشهد 1: نص جديد تمامًا هنا | على الشاشة: جديد"})
+    assert data(client.get(f"/api/videos/{vid}/storyboard"))["data"]["by"] == "auto"
+
+
+def test_motion_template_files_only(client):
+    assert client.get("/motion/motion.js").status_code == 200
+    assert client.get("/motion/render.py").status_code == 404

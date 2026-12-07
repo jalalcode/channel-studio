@@ -175,9 +175,26 @@ def test_missing_columns_are_added_to_an_old_database(tmp_path, monkeypatch):
     monkeypatch.setattr(db, "engine", old)
     db._add_missing_columns()
     cols = {c["name"] for c in inspect(old).get_columns("video")}
-    assert {"kind", "animate"} <= cols
+    assert {"kind", "mode", "animate", "genre"} <= cols
     with old.connect() as c:
-        assert c.execute(text("SELECT kind, animate FROM video")).one() == ("motion", 0)
+        assert c.execute(text("SELECT kind, mode, animate FROM video")).one() == ("explainer", "motion", 0)
+
+
+def test_an_early_build_mode_moves_out_of_kind(tmp_path, monkeypatch):
+    """This branch first kept motion/drama/race in "kind", which now names the video template."""
+    from sqlalchemy import create_engine, text
+
+    from app.core import db
+
+    old = create_engine(f"sqlite:///{tmp_path}/old.db")
+    with old.begin() as c:
+        c.execute(text("CREATE TABLE video (id VARCHAR PRIMARY KEY, title VARCHAR, kind VARCHAR)"))
+        c.execute(text("INSERT INTO video VALUES ('a', 't', 'drama'), ('b', 't', 'tips')"))
+    monkeypatch.setattr(db, "engine", old)
+    db._add_missing_columns()
+    with old.connect() as c:
+        rows = c.execute(text("SELECT id, kind, mode FROM video ORDER BY id")).all()
+    assert [tuple(r) for r in rows] == [("a", "explainer", "drama"), ("b", "tips", "motion")]
 
 
 def _motion_ready() -> bool:
@@ -199,8 +216,8 @@ def wait_job(client, vid, timeout=240):
 @pytest.mark.skipif(not _motion_ready(), reason="Chromium for Playwright is not installed")
 def test_drama_pipeline_with_placeholder_pictures(client, monkeypatch):
     monkeypatch.setattr(get_settings(), "fal_key", "")
-    v = data(client.post("/api/videos", json={"title": "قصة الملك", "kind": "drama"}))["data"]
-    assert v["kind"] == "drama" and v["drama"]["shots"] == 0
+    v = data(client.post("/api/videos", json={"title": "قصة الملك", "mode": "drama"}))["data"]
+    assert v["mode"] == "drama" and v["drama"]["shots"] == 0
     vid = v["id"]
     v = data(client.post(f"/api/videos/{vid}/template"))["data"]
     assert v["drama"]["shots"] == 5 and v["drama"]["problems"] == [] and v["drama"]["cost"]["images"] > 0
@@ -270,9 +287,9 @@ def test_edge_gets_the_character_pitch(tmp_path, monkeypatch):
 
 
 def test_cartoon_video_uses_the_cartoon_template(client):
-    v = data(client.post("/api/videos", json={"title": "قطة تحت الشتا", "kind": "drama", "genre": "cartoon"}))["data"]
+    v = data(client.post("/api/videos", json={"title": "قطة تحت الشتا", "mode": "drama", "genre": "cartoon"}))["data"]
     assert v["genre"] == "cartoon"
     v = data(client.post(f"/api/videos/{v['id']}/template"))["data"]
     assert "النوع: كرتون" in v["script"] and v["drama"]["problems"] == []
     m = data(client.post("/api/videos", json={"title": "عادي", "genre": "cartoon"}))["data"]
-    assert m["kind"] == "motion" and m["genre"] == "history"  # genre only applies to dramas
+    assert m["mode"] == "motion" and m["genre"] == "history"  # genre only applies to dramas

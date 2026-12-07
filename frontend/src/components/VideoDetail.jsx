@@ -7,6 +7,8 @@ import { api } from '../api/client'
 import { STAGE_COLOR, STAGE_NAMES } from '../lib/stages'
 import { useUi } from '../store/ui'
 import StageAction from './StageAction'
+import KindPicker from './KindPicker'
+import FormatPicker from './FormatPicker'
 
 export default function VideoDetail({ video: v, videos }) {
   const act = useVideoAction()
@@ -54,6 +56,31 @@ export default function VideoDetail({ video: v, videos }) {
         className="rounded-none border-0 border-b bg-transparent px-0 py-1 font-display text-[22px] font-bold"
       />
 
+      {v.mode === 'motion' && (
+      <div className="mt-3">
+        <KindPicker
+          value={v.kind}
+          disabled={running}
+          onChange={(kind) => {
+            if (kind === v.kind) return
+            if (v.video_url && !window.confirm('تغيير النوع يغيّر ألوان الفيديو ولقطاته، فيُلغى الفيديو المولّد. تكمل؟')) return
+            patch({ kind })
+          }}
+        />
+        <div className="mt-3">
+          <FormatPicker
+            value={v.format}
+            disabled={running}
+            onChange={(format) => {
+              if (format === v.format) return
+              if (v.video_url && !window.confirm('تغيير الصيغة يغيّر مقاس الفيديو، فيُلغى الفيديو المولّد. تكمل؟')) return
+              patch({ format })
+            }}
+          />
+        </div>
+      </div>
+      )}
+
       <StageAction key={v.id} video={v} />
 
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -76,11 +103,11 @@ export default function VideoDetail({ video: v, videos }) {
         readOnly={locked}
         value={script}
         onChange={(e) => setScript(e.target.value)}
-        placeholder={v.kind === 'race' ? 'العنوان: …\nالبيانات:\nالاسم,2000,2001\nفرنسا,77,75' : v.kind === 'drama' ? 'لقطة 1 [قريبة] الملك: ماذا تفعلون؟ | EN: What are you doing? | صورة: … | حركة: …' : 'مشهد 1 (0-2ث): الخطاف… | على الشاشة: كلمة'}
+        placeholder={v.mode === 'race' ? 'العنوان: …\nالبيانات:\nالاسم,2000,2001\nفرنسا,77,75' : v.mode === 'drama' ? 'لقطة 1 [قريبة] الملك: ماذا تفعلون؟ | EN: What are you doing? | صورة: … | حركة: …' : 'مشهد 1 (0-2ث): الخطاف… | على الشاشة: كلمة'}
         className={locked ? 'opacity-80' : ''}
         dir="auto"
       />
-      {v.kind === 'race' ? (
+      {v.mode === 'race' ? (
         <div className="note mt-1 space-y-0.5">
           <p>أسطر الإعداد: «العنوان:»، «الوصف:»، «الوحدة:»، «المصدر:»، «الأعمدة: 12»، «الختام: جملة | جملة»، ثم «البيانات:» وتحته الجدول.</p>
           <p>الجدول: سطر العناوين «الاسم,2000,2001,…» ثم سطر لكل عنصر. يمكنك لصقه مباشرة من Google Sheets أو Excel. أسماء الدول تأخذ علمها ولونه تلقائيًا.</p>
@@ -91,7 +118,7 @@ export default function VideoDetail({ video: v, videos }) {
             <p key={p} className="border-s-[3px] border-ember ps-2 text-ember">{p}</p>
           ))}
         </div>
-      ) : v.kind === 'drama' ? (
+      ) : v.mode === 'drama' ? (
         <div className="note mt-1 space-y-0.5">
           <p>اختياري: «النوع: كرتون» و«اللهجة: مغربية» (تختار أصوات اللهجة). سطر «الأسلوب:» و«المكان:» بالإنجليزية، ثم سطر لكل شخصية: «الشخصية الاسم: وصف ثابت بالإنجليزية | صوت: رجل كبير / رجل شاب / امرأة / طفل».</p>
           <p>ثم سطر لكل لقطة: «لقطة N [واسعة/متوسطة/قريبة] المتكلم أو الراوي: الجملة | EN: الترجمة | صورة: ما يظهر | حركة: ما يتحرك | مع: من في الصورة».</p>

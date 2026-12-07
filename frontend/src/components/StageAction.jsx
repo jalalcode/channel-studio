@@ -1,10 +1,13 @@
 import { useState } from 'react'
-import { Play, RefreshCw, Download, Clapperboard, Sparkles } from 'lucide-react'
+import { Play, RefreshCw, Download, Clapperboard, Sparkles, LayoutTemplate } from 'lucide-react'
 import { mediaUrl } from '../api/client'
 import { useAiScript, useMeta, useStudio, useVideoAction } from '../hooks/useApi'
-import { PLATFORMS, today } from '../lib/stages'
+import { today } from '../lib/stages'
+import { useFormats } from './FormatPicker'
 import { copyText } from '../lib/copy'
 import JobProgress from './JobProgress'
+import ShotEditor from './ShotEditor'
+import { useKinds } from './KindPicker'
 import VideoPlayer from './VideoPlayer'
 
 const CHECKS = ['الفكرة تعجب جمهوري فعلًا', 'الخطاف يمسك من أول ثانيتين', 'اللهجة والممنوعات مطبّقة']
@@ -25,12 +28,19 @@ export default function StageAction({ video: v }) {
   const { data: meta } = useMeta()
   const { data: studio } = useStudio()
   const [date, setDate] = useState(v.date || today())
+  const [shots, setShots] = useState(false)
+  const kinds = useKinds()
+  const kind = v.mode === 'motion' ? kinds.byId[v.kind] : null
+  const fmt = useFormats().byId[v.format]
+  const platforms = fmt?.platforms || []
+  const motion = meta?.video_style === 'motion'
   const ai = meta?.ai_enabled
   const running = v.job.status === 'running'
   const run = (action, extra) => act.mutate({ id: v.id, action, ...extra })
   const busy = act.isPending || running
-  const drama = v.kind === 'drama'
-  const race = v.kind === 'race'
+  const drama = v.mode === 'drama'
+  const race = v.mode === 'race'
+  const shotsEditable = motion && v.mode === 'motion' // drama and race have no designed shots
 
   switch (v.stage) {
     case 0:
@@ -44,7 +54,7 @@ export default function StageAction({ video: v }) {
               ? `يكتب الكاتب فيديو كرتون ${studio?.channel.len ?? 45} ثانية: حيوان لطيف بشكل ثابت يتكلم بلهجة القناة.`
               : drama
               ? `يكتب الكاتب دراما ${studio?.channel.len ?? 45} ثانية: شخصيات بوصف ثابت، وحوار، ووصف صورة وحركة لكل لقطة.`
-              : `وكيل الكاتب يكتب سكربت ${studio?.channel.len ?? 45} ثانية حسب CLAUDE.md.`
+              : `وكيل الكاتب يكتب سكربت ${studio?.channel.len ?? 45} ثانية حسب CLAUDE.md${kind ? ` بهيكل «${kind.name}»: ${kind.desc}` : ''}.`
           }
         >
           <div className="flex flex-wrap gap-2">
@@ -53,7 +63,7 @@ export default function StageAction({ video: v }) {
                 <Sparkles className="size-4" /> {write.isPending ? 'الكاتب يكتب…' : race ? 'جهّز مسودة البيانات مع Claude' : 'اكتب السكربت مع Claude'}
               </button>
             )}
-            <button className={`btn ${ai ? '' : 'btn-pri'}`} onClick={() => run('template', { toast: false })}>ابدأ من قالب</button>
+            <button className={`btn ${ai ? '' : 'btn-pri'}`} onClick={() => run('template', { toast: false })}>{kind ? `ابدأ من هيكل «${kind.name}»` : 'ابدأ من قالب'}</button>
           </div>
         </Box>
       )
@@ -123,7 +133,7 @@ export default function StageAction({ video: v }) {
           text={
             v.video_url
               ? 'هذه النسخة النهائية. شاهدها كاملة، وإن أعجبتك وافق عليها لتنتقل للجدولة.'
-              : 'يُرندر فيديو عمودي 1080×1920 من السكربت والصوت. الجدولة تُفتح بعد أن تشاهده وتوافق عليه.'
+              : `يُرندر فيديو ${fmt ? `${fmt.name} (${fmt.width}×${fmt.height})` : ''} من السكربت والصوت. الجدولة تُفتح بعد أن تشاهده وتوافق عليه.`
           }
         >
           {!running && <VideoPlayer video={v} />}
@@ -133,6 +143,11 @@ export default function StageAction({ video: v }) {
               {v.video_url ? <RefreshCw className="size-4" /> : <Clapperboard className="size-4" />}
               {v.video_url ? 'أعد توليد الفيديو' : 'ولّد الفيديو'}
             </button>
+            {shotsEditable && (
+              <button className={`btn ${shots ? 'border-ember' : ''}`} disabled={running} onClick={() => setShots((x) => !x)} aria-expanded={shots}>
+                <LayoutTemplate className="size-4" /> {shots ? 'أخفِ تصميم اللقطات' : 'صمّم اللقطات'}
+              </button>
+            )}
             {v.video_url && !running && (
               <>
                 <button className="btn btn-pri" disabled={busy} onClick={() => run('approve-video')}>شاهدته، وافق وانتقل للجدولة</button>
@@ -143,6 +158,7 @@ export default function StageAction({ video: v }) {
             )}
           </div>
           <JobProgress job={v.job} />
+          {shotsEditable && shots && !running && <ShotEditor video={v} />}
           <button
             className="btn mt-3 min-h-9 border-0 bg-transparent px-0 text-sm text-mute"
             onClick={() => copyText(`/produce ${v.title}\n\nالسكربت المعتمد:\n${v.script}\n\nالصوت جاهز، كمّل من مرحلة الرندر.`)}
@@ -161,7 +177,7 @@ export default function StageAction({ video: v }) {
               <input id="d-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
             </div>
             <div>
-              {PLATFORMS.map((p) => (
+              {platforms.map((p) => (
                 <label key={p} className="my-1.5 flex min-h-9 items-center gap-2.5 text-base font-normal">
                   <input
                     type="checkbox"
