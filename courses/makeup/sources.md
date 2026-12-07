@@ -60,3 +60,20 @@
 - FDA — Using Cosmetics Safely (النظافة وعدم المشاركة): https://www.fda.gov/cosmetics/resources-consumers-cosmetics/using-cosmetics-safely
 
 ملاحظة الوحدة 4: مواضع الكونتور والإضاءة والبلاشر حسب شكل الوجه إرشادات من فناني المكياج وشركات التجميل، وتختلف قليلاً بين المصادر؛ جُمعت هنا القواعد التي تتفق عليها أغلبها. مواضع البلاشر لكل شكل لم نجد لها مصدراً مفصلاً يمكن التحقق منه، فبُنيت على مبدأ التوازن نفسه.
+
+## 3.1 تحضير البشرة
+- AAD — How to decode a sunscreen label: https://www.aad.org/public/everyday-care/sun-protection/shade-clothing-sunscreen/understand-sunscreen-labels
+- Cleveland Clinic — Understanding Skin Types: https://health.clevelandclinic.org/understanding-skin-types
+
+## 3.2 كريم الأساس · 3.3 الكونسيلر · 3.4 البودرة
+- L'Oréal Paris — How to Determine Undertones: https://www.lorealparisusa.com/beauty-magazine/makeup/face-makeup/how-to-determine-undertones
+- FDA — Eye Cosmetic Safety: https://www.fda.gov/cosmetics/cosmetic-products/eye-cosmetic-safety
+- Cleveland Clinic — Understanding Skin Types (المرجع السابق)
+
+## 3.5 الأدوات والسلامة
+- AAD — How to test skin care products: https://www.aad.org/public/everyday-care/skin-care-secrets/prevent-skin-problems/test-skin-care-products
+- FDA — Cosmetics Safety Q&A: Shelf Life: https://www.fda.gov/cosmetics/resources-consumers-cosmetics/cosmetics-safety-qa-shelf-life
+- FDA — Using Cosmetics Safely: https://www.fda.gov/cosmetics/resources-consumers-cosmetics/using-cosmetics-safely
+- Cleveland Clinic — Cleaning makeup brushes: https://health.clevelandclinic.org/cleaning-makeup-brushes
+
+ملاحظة الوحدة 3: اختبار خط الفك، ودائرة تصحيح الألوان، ومواضع الكونسيلر، ومواعيد غسل فرش البودرة قواعد مهنية شائعة تختلف تفاصيلها قليلاً بين المصادر. أما واقي الشمس واختبار الحساسية وصلاحية الماسكارا فمن توصيات الأكاديمية الأمريكية للأمراض الجلدية وهيئة الغذاء والدواء الأمريكية.
