@@ -291,12 +291,15 @@ function poseSubtitle(t) {
   if (box.dataset.key !== String(i)) {
     box.dataset.key = String(i)
     box.querySelector('.en').textContent = sc.line_en || ''
-    const words = sc.words.length ? sc.words.map((w) => w.w) : (sc.line || '').split(/\s+/)
-    box.querySelector('.ar').innerHTML = words.map((w) => `<span>${esc(w)}</span>`).join(' ')
+    const tokens = (sc.line || sc.words.map((w) => w.w).join(' ')).split(/\s+/).filter(Boolean)
+    let spoken = 0
+    box.querySelector('.ar').innerHTML = tokens
+      .map((w) => (/[\p{L}\p{N}]/u.test(w) ? `<span data-k="${spoken++}">${esc(w)}</span>` : `<span>${esc(w)}</span>`))
+      .join(' ')
   }
-  const spans = box.querySelectorAll('.ar span')
+  const spans = box.querySelectorAll('.ar span[data-k]')
   const cur = sc.words.findIndex((w) => t >= w.s && t < w.e)
-  spans.forEach((sp, k) => sp.classList.toggle('on', k === cur))
+  spans.forEach((sp) => sp.classList.toggle('on', Number(sp.dataset.k) === cur))
   const first = sc.words.length ? sc.words[0].s : sc.start
   const k = easeOut(prog(t, Math.max(sc.start, first - 0.15), 0.25))
   box.style.opacity = k * (1 - prog(t, sc.end - 0.15, 0.15))

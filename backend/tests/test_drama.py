@@ -254,8 +254,8 @@ def test_edge_gets_the_character_pitch(tmp_path, monkeypatch):
     seen = {}
 
     class FakeCommunicate:
-        def __init__(self, text, voice, *, pitch="+0Hz", boundary="SentenceBoundary"):
-            seen.update(voice=voice, pitch=pitch)
+        def __init__(self, text, voice, *, pitch="+0Hz", boundary="SentenceBoundary", proxy=None):
+            seen.update(voice=voice, pitch=pitch, text=text)
 
         async def stream(self):
             yield {"type": "audio", "data": b""}
@@ -263,9 +263,10 @@ def test_edge_gets_the_character_pitch(tmp_path, monkeypatch):
     monkeypatch.setattr(edge_tts, "Communicate", FakeCommunicate)
     monkeypatch.setattr(tts.media_tools, "duration", lambda p: 1.0)
     monkeypatch.setattr(tts, "provider_chain", lambda: ["edge"])
-    asyncio.run(tts.synthesize_scenes([Scene(0, "مرحبا", "", 0)], tmp_path, None,
+    asyncio.run(tts.synthesize_scenes([Scene(0, "مرحبا 😻 بيكم 🌧️", "", 0)], tmp_path, None,
                                       [{"edge": "ar-MA-MounaNeural", "edge_pitch": "+35Hz"}]))
-    assert seen == {"voice": "ar-MA-MounaNeural", "pitch": "+35Hz"}
+    # emoji stay in the subtitle but are never sent to the voice
+    assert seen == {"voice": "ar-MA-MounaNeural", "pitch": "+35Hz", "text": "مرحبا بيكم"}
 
 
 def test_cartoon_video_uses_the_cartoon_template(client):
