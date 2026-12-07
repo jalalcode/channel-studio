@@ -14,8 +14,10 @@
    cd backend
    cp .env.example .env
    uv sync
+   uv run playwright install chromium
    uv run uvicorn main:app --reload
    ```
+   سطر `playwright install chromium` مرة واحدة فقط: يثبّت المتصفح الذي يرسم الفيديو المتحرك.
 3. في نافذة ثانية:
    ```bash
    cd frontend
@@ -60,3 +62,5 @@
 | خطأ عند توليد الفيديو يذكر ffmpeg | ثبّت ffmpeg وتأكد أن الأمر `ffmpeg -version` يعمل |
 | أزرار Claude لا تظهر | أضف `ANTHROPIC_API_KEY` في `backend/.env` وأعد تشغيل الـ backend |
 | «توقف التوليد لأن الخادم أُعيد تشغيله» | اضغط «أعد توليد الفيديو» |
+| رسالة «تعذّر تشغيل المتصفح للفيديو المتحرك» والفيديو صور ثابتة | شغّل مرة واحدة في `backend`: `uv run playwright install chromium` ثم أعد توليد الفيديو |
+| أريد شكل الفيديو القديم (صورة لكل مشهد) | ضع `VIDEO_STYLE=classic` في `backend/.env` وأعد تشغيل الخادم |

@@ -8,7 +8,7 @@
 |---|---|
 | Backend | FastAPI + SQLModel + SQLite، مُدار بـ `uv` |
 | Frontend | React 19 + Vite + Tailwind 4 + TanStack Query + Zustand + lucide-react + framer-motion |
-| توليد الفيديو | Pillow (رسم المشاهد بالعربية عبر raqm) + ffmpeg (H.264/AAC، 1080×1920، 30fps) |
+| توليد الفيديو | **متحرك (الافتراضي):** قالب HTML/CSS/JS في `app/motion/` يُرسم إطارًا إطارًا في Chromium عبر Playwright ويُمرَّر إلى ffmpeg (H.264/AAC، 1080×1920، 30fps). **كلاسيكي (احتياطي):** Pillow + ffmpeg، صورة ثابتة لكل مشهد |
 | الصوت | ElevenLabs إن وُجد المفتاح، وإلا edge-tts المجاني، وإلا صمت بنفس التوقيت |
 | Claude | `anthropic` SDK، النموذج `claude-opus-5-5`، مع `fallbacks: "default"` عند الرفض |
 
@@ -20,6 +20,22 @@
 - `approve-video` يتطلب وجود `video_path`، ويضع `video_approved=True` وينقل إلى 5.
 - `schedule` يتطلب المرحلة 5 و`video_approved`.
 - تعديل السكربت يلغي الصوت والفيديو ويرجع الفيديو للمرحلة 3.
+
+### الفيديو المتحرك (`VIDEO_STYLE=motion`)
+1. **الصوت وتوقيت الكلمات** (`tts.py`): ElevenLabs عبر `/with-timestamps` (توقيت كل حرف ← كلمات)،
+   وedge-tts عبر أحداث WordBoundary، وإلا توزيع تقديري حسب طول الكلمة. يُحفظ `audio/scene_XX.json` بجانب كل mp3.
+2. **تصميم المشاهد** (`storyboard.py`): لكل مشهد قسم (`section`، شارة أعلى الشاشة) و«لقطات» (`beats`) تبدأ كل واحدة
+   عند رقم كلمة منطوقة، فتتغير الصورة مع الكلام. الأنواع: `title`, `icon`, `checklist`, `comment`, `window`,
+   `waveform`, `notes`, `stat`. يصممها Claude (مخرجات JSON بمخطط ثابت) إن كان مفعّلًا، وإلا تصميم تلقائي
+   (عبارات الكلام كعناوين، الأرقام كـ stat، كلمات مفتاحية ← أيقونة). كل ما يرجع يُنقّى في `sanitize_scene`.
+   يُحفظ في `media/videos/<id>/storyboard.json` ولا يُعاد طلب Claude إلا إذا تغيّر السكربت.
+3. **القالب** (`app/motion/template.html`, `motion.css`, `motion.js`): `setup(story)` يبني اللقطات، و`renderAt(t)`
+   يضع كل شيء حسب الزمن فقط (بلا انتقالات CSS ولا ساعة ولا عشوائية)، فالإطار نفسه يتكرر بنفس الشكل.
+   المتصفح يشكّل العربية بنفسه. الأيقونات من Lucide (ISC) في `icons.json` (تُبنى بـ `node backend/scripts/build_icons.mjs`).
+4. **الرسم** (`app/motion/render.py`): `build_story` يحوّل اللقطات إلى أزمنة مطلقة (ويدمج اللقطات الأقصر من `MIN_SHOT`)،
+   و`render_frames` يقسّم الإطارات على عدة متصفحات بالتوازي (نصف الأنوية، حتى 4)، كل واحد يمرر لقطات JPEG
+   إلى ffmpeg خاص به، ثم تُدمج الأجزاء مع الصوت. يعمل في عملية فرعية (`python -m app.motion.cli`)
+   لأن Playwright لا يعمل داخل حلقة uvicorn على ويندوز. إن فشل المتصفح يرجع `jobs._render` للفيديو الكلاسيكي مع رسالة.
 
 ## خريطة العمل
 
@@ -45,8 +61,9 @@ flowchart LR
 cd backend
 cp .env.example .env
 uv sync
+uv run playwright install chromium     # مرة واحدة: متصفح الفيديو المتحرك
 uv run uvicorn main:app --reload      # http://127.0.0.1:8000  (التوثيق: /docs)
-uv run pytest                          # الاختبارات (تشمل رندر فيديو كامل بصوت صامت)
+uv run pytest                          # الاختبارات (تشمل رندر فيديو كلاسيكي ومتحرك قصير)
 ```
 
 ```bash
@@ -66,6 +83,9 @@ npm run build                          # dist/ ، يقدّمه الـ backend ت
 | `TTS_PROVIDER` | `auto` / `elevenlabs` / `edge` / `silent` |
 | `ELEVENLABS_API_KEY`, `ELEVENLABS_VOICE_ID` | صوت ElevenLabs |
 | `EDGE_VOICE` | صوت edge-tts، الافتراضي `ar-SA-HamedNeural` |
+| `VIDEO_STYLE` | `motion` (الافتراضي) أو `classic` |
+| `ACCENT_COLOR` | لون الفيديو المتحرك، الافتراضي `#E8744F` |
+| `CHROMIUM_PATH` | اختياري: متصفح Chromium بدل متصفح Playwright (مثلًا إن اختلف إصداره) |
 | `DATABASE_URL`, `MEDIA_DIR`, `CORS_ORIGINS` | قاعدة البيانات ومجلد الملفات المولّدة وCORS |
 
 ## مرجع الدوال والخدمات
@@ -77,6 +97,10 @@ npm run build                          # dist/ ، يقدّمه الـ backend ت
 | `app/services/texts.py` | `claude_md`, `produce_md`, `setup_prompt`, `agent_file`, `template_script` | توليد النصوص | studio | نص |
 | `app/services/script_parser.py` | `parse_script` | السكربت ← مشاهد | نص | `list[Scene]` |
 | `app/services/tts.py` | `synthesize_scenes` | صوت لكل مشهد مع سلسلة بدائل | مشاهد، مجلد | مسارات mp3، المزوّد المستعمل |
+| `app/services/tts.py` | `words_from_alignment`, `estimate_words`, `load_words` | توقيت الكلمات لكل مقطع | توقيت الحروف / نص ومدة | `[{w,s,e}]` |
+| `app/services/storyboard.py` | `design`, `automatic`, `sanitize_scene` | لقطات كل مشهد (Claude أو تلقائي) | مشاهد | `[{section, beats}]` |
+| `app/motion/render.py` | `build_story`, `mix_audio`, `render_frames`, `run_cli`, `available` | رسم الفيديو المتحرك | لقطات، كلمات، مدد | MP4 |
+| `app/motion/motion.js` | `setup`, `renderAt` | القالب المتحرك داخل المتصفح | story، الزمن t | DOM |
 | `app/services/frames.py` | `draw_scene` | رسم صورة 1080×1920 للمشهد | نص الشاشة والتعليق | PNG |
 | `app/services/render.py` | `encode_segment`, `concat_segments` | ffmpeg: مقطع لكل مشهد (تقريب بطيء + fade) ثم الدمج | صور + صوت | MP4 |
 | `app/services/jobs.py` | `start`, `_voice`, `_render` | مهام خلفية، تحدّث `job_*` على الفيديو | id | — |
@@ -98,7 +122,10 @@ npm run build                          # dist/ ، يقدّمه الـ backend ت
 | تغيير قاعدة البيانات | `backend/.env` → `DATABASE_URL` | الإنتاج | `postgresql+psycopg://...` (أضف `uv add psycopg[binary]`) |
 | CORS للإنتاج | `backend/.env` → `CORS_ORIGINS` | نشر الواجهة على نطاق آخر | `["https://studio.example.com"]` |
 | عنوان الـ API للواجهة | `frontend/.env` → `VITE_API_URL` | الواجهة على نطاق آخر | `https://api.example.com` |
-| شكل المشاهد (ألوان، خطوط، أحجام) | `backend/app/services/frames.py` (`ACCENTS`, `draw_scene`) | تخصيص هوية القناة | — |
+| شكل الفيديو المتحرك | `backend/app/motion/motion.css` (ألوان، أحجام) و`motion.js` (`BUILD`/`POSE` لكل نوع، `ENTER`, `EXIT`, `SPEED`) | تخصيص هوية القناة | `ACCENT_COLOR=#4F8CE8` في `.env` |
+| نوع لقطة جديد | `motion.js` (`BUILD.x` و`POSE.x`) + `storyboard.py` (`TYPES`, `sanitize`) + وصفه في `ai.storyboard` | — | — |
+| أيقونات أخرى | `backend/scripts/build_icons.mjs` (`NAMES`) ثم `node backend/scripts/build_icons.mjs` | — | — |
+| شكل المشاهد الكلاسيكية | `backend/app/services/frames.py` (`ACCENTS`, `draw_scene`) | — | — |
 | حركة الكاميرا وجودة الترميز | `backend/app/services/render.py` → `encode_segment` (`zoom`, `-crf`, `-preset`) | — | `-crf 18` لجودة أعلى |
 | الخطوط | `backend/assets/fonts/ReadexPro-*.ttf` (OFL) | لتغيير خط الفيديو | ضع ttf بنفس الاسم |
 | النشر الفعلي على المنصات | غير منفّذ: `schedule` يسجّل التاريخ والمنصات فقط | لربط Metricool أو API المنصات | أضف خدمة في `app/services/` وناديها من `videos.schedule` |

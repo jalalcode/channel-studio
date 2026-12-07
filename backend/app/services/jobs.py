@@ -1,5 +1,6 @@
 """Background voice and render jobs. State lives on the Video row so the UI can poll it."""
 import asyncio
+import json
 import logging
 import shutil
 import time
@@ -10,7 +11,7 @@ from sqlmodel import Session
 from app.core.config import get_settings
 from app.core.db import engine
 from app.models import Video
-from app.services import media_tools, render, studio, tts
+from app.services import media_tools, render, storyboard, studio, texts, tts
 from app.services.script_parser import parse_script, script_hash
 
 log = logging.getLogger(__name__)
@@ -103,20 +104,57 @@ async def _voice(video_id: str) -> None:
     _update(video_id, job_status="done", job_progress=1.0, job_message=_voice_note(provider))
 
 
-async def _render(video_id: str) -> None:
-    v, st = _load(video_id)
-    scenes = parse_script(v.script)
-    if not scenes:
-        raise ValueError("السكربت فاضي")
+async def _design(v: Video, st: dict, scenes) -> tuple[list[dict], str]:
+    """Scene designs, cached next to the media until the script (or the AI setting) changes."""
+    use_ai = get_settings().ai_on
+    h = script_hash(v.script, "ai" if use_ai else "auto", storyboard.VERSION)
+    path = video_dir(v.id) / "storyboard.json"
+    try:
+        cached = json.loads(path.read_text(encoding="utf-8"))
+        if cached.get("hash") == h and len(cached.get("scenes", [])) == len(scenes):
+            return cached["scenes"], cached.get("by", "auto")
+    except (OSError, ValueError):
+        pass
+    designs, by = await storyboard.design(scenes, texts.claude_md(st), use_ai)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({"hash": h, "by": by, "scenes": designs}, ensure_ascii=False), encoding="utf-8")
+    return designs, by
+
+
+async def _render_motion(video_id: str, v: Video, st: dict, scenes, clips: list[Path], durations: list[float],
+                         out: Path) -> str:
+    """Animated video. Returns how the scenes were designed ("claude" | "auto")."""
+    from app.motion import render as motion
+
     base = video_dir(v.id)
+    _update(video_id, job_message="يصمم المشاهد…", job_progress=0.36)
+    designs, by = await _design(v, st, scenes)
+    words = [tts.load_words(c, sc.narration, d - 0.4) for c, sc, d in zip(clips, scenes, durations)]
+    story = motion.build_story(designs, words, durations, get_settings().accent_color)
+    story_path = base / "story.json"
+    story_path.write_text(json.dumps(story, ensure_ascii=False), encoding="utf-8")
+    narration = base / "narration_timeline.wav"
+    await asyncio.to_thread(motion.mix_audio, clips, durations, narration)
 
-    _update(video_id, job_message="يولّد الصوت…", job_progress=0.02)
-    clips, provider = await _ensure_voice(v, 0.02, 0.35)
+    total = round(story["duration"] * motion.FPS)
 
+    def on_progress(p: float) -> None:
+        _update(video_id, job_message=f"يرسم الإطار {round(p * total)} من {total}…", job_progress=0.4 + 0.58 * p)
+
+    _update(video_id, job_message="يفتح المتصفح للرسم…", job_progress=0.4)
+    try:
+        await asyncio.to_thread(motion.run_cli, story_path, narration, out, on_progress)
+    finally:
+        narration.unlink(missing_ok=True)
+    return by
+
+
+async def _render_classic(video_id: str, v: Video, st: dict, scenes, clips: list[Path], durations: list[float],
+                          out: Path) -> None:
+    """One still per scene with a slow zoom (no browser needed)."""
+    base = video_dir(v.id)
     _update(video_id, job_message="يرسم المشاهد…", job_progress=0.36)
     frames = await asyncio.to_thread(render.draw_frames, scenes, base / "frames", st["channel"]["name"])
-    durations = await asyncio.to_thread(render.scene_durations, clips)
-
     seg_dir = base / "segments"
     if seg_dir.exists():
         shutil.rmtree(seg_dir)
@@ -128,18 +166,46 @@ async def _render(video_id: str) -> None:
         seg = seg_dir / f"seg_{i:02d}.mp4"
         await asyncio.to_thread(render.encode_segment, fr, au, sec, seg)
         segments.append(seg)
-
     _update(video_id, job_message="يجمع الفيديو…", job_progress=0.96)
-    h = script_hash(v.script, st["channel"]["name"], provider)
+    await asyncio.to_thread(render.concat_segments, segments, out)
+    shutil.rmtree(seg_dir, ignore_errors=True)
+
+
+async def _render(video_id: str) -> None:
+    v, st = _load(video_id)
+    scenes = parse_script(v.script)
+    if not scenes:
+        raise ValueError("السكربت فاضي")
+    base = video_dir(v.id)
+
+    _update(video_id, job_message="يولّد الصوت…", job_progress=0.02)
+    clips, provider = await _ensure_voice(v, 0.02, 0.35)
+    durations = await asyncio.to_thread(render.scene_durations, clips)
+
+    style = get_settings().video_style
+    h = script_hash(v.script, st["channel"]["name"], provider, style)
     out = base / f"video_{h}_{int(time.time())}.mp4"  # new URL per render, so browsers never show a cached copy
     for old in base.glob("video_*.mp4"):
         old.unlink(missing_ok=True)
-    await asyncio.to_thread(render.concat_segments, segments, out)
-    shutil.rmtree(seg_dir, ignore_errors=True)
-    total = await asyncio.to_thread(media_tools.duration, out)
 
+    notes = [n for n in [_voice_note(provider)] if n]
+    if style == "motion":
+        try:
+            by = await _render_motion(video_id, v, st, scenes, clips, durations, out)
+            if by == "auto" and get_settings().ai_on:
+                notes.append("تعذّر تصميم المشاهد بـ Claude، فاستُعمل التصميم التلقائي.")
+        except Exception as exc:  # noqa: BLE001 - any browser problem: fall back to the classic video
+            log.warning("motion render failed, using classic: %s", exc)
+            out.unlink(missing_ok=True)
+            notes.append("تعذّر تشغيل المتصفح للفيديو المتحرك، فوُلّد الفيديو الكلاسيكي. "
+                         "شغّل مرة واحدة: uv run playwright install chromium")
+            await _render_classic(video_id, v, st, scenes, clips, durations, out)
+    else:
+        await _render_classic(video_id, v, st, scenes, clips, durations, out)
+
+    total = await asyncio.to_thread(media_tools.duration, out)
     _update(video_id, video_path=rel(out), video_hash=h, video_duration=round(total, 2), video_approved=False,
-            job_status="done", job_progress=1.0, job_message=_voice_note(provider))
+            job_status="done", job_progress=1.0, job_message=" ".join(notes) or None)
 
 
 def reset_interrupted() -> None:
