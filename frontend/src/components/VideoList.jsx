@@ -71,7 +71,8 @@ export default function VideoList({ videos }) {
                 <span className={`pill ${STAGE_COLOR[v.stage]}`}>
                   {v.job.status === 'running' ? 'يولّد…' : STAGE_NAMES[v.stage]}
                 </span>
-                <span>{v.date}</span>
+                {/* the date stays saved to prefill the form, but only a scheduled video shows it */}
+                <span>{v.stage === 6 ? v.date : ''}</span>
               </span>
             </button>
           </li>
