@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { Play, RefreshCw, Download, Clapperboard, Sparkles, LayoutTemplate } from 'lucide-react'
 import { mediaUrl } from '../api/client'
 import { useAiScript, useMeta, useStudio, useVideoAction } from '../hooks/useApi'
-import { PLATFORMS, today } from '../lib/stages'
+import { today } from '../lib/stages'
+import { useFormats } from './FormatPicker'
 import { copyText } from '../lib/copy'
 import JobProgress from './JobProgress'
 import ShotEditor from './ShotEditor'
@@ -29,6 +30,8 @@ export default function StageAction({ video: v }) {
   const [date, setDate] = useState(v.date || today())
   const [shots, setShots] = useState(false)
   const kind = useKinds().byId[v.kind]
+  const fmt = useFormats().byId[v.format]
+  const platforms = fmt?.platforms || []
   const motion = meta?.video_style === 'motion'
   const ai = meta?.ai_enabled
   const running = v.job.status === 'running'
@@ -109,7 +112,7 @@ export default function StageAction({ video: v }) {
           text={
             v.video_url
               ? 'هذه النسخة النهائية. شاهدها كاملة، وإن أعجبتك وافق عليها لتنتقل للجدولة.'
-              : 'يُرندر فيديو عمودي 1080×1920 من السكربت والصوت. الجدولة تُفتح بعد أن تشاهده وتوافق عليه.'
+              : `يُرندر فيديو ${fmt ? `${fmt.name} (${fmt.width}×${fmt.height})` : ''} من السكربت والصوت. الجدولة تُفتح بعد أن تشاهده وتوافق عليه.`
           }
         >
           {!running && <VideoPlayer video={v} />}
@@ -152,7 +155,7 @@ export default function StageAction({ video: v }) {
               <input id="d-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
             </div>
             <div>
-              {PLATFORMS.map((p) => (
+              {platforms.map((p) => (
                 <label key={p} className="my-1.5 flex min-h-9 items-center gap-2.5 text-base font-normal">
                   <input
                     type="checkbox"

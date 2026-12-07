@@ -16,7 +16,7 @@ def list_videos(s: Session = Depends(get_session)):
 
 @router.post("")
 def create(body: VideoCreate, s: Session = Depends(get_session)):
-    return ok(svc.to_dict(svc.create(s, body.title, body.kind)), "أُضيفت الفكرة")
+    return ok(svc.to_dict(svc.create(s, body.title, body.kind, body.format)), "أُضيفت الفكرة")
 
 
 @router.get("/{video_id}")

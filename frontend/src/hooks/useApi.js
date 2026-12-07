@@ -66,7 +66,7 @@ export function useCreateVideo() {
   const qc = useQueryClient()
   const { select, setFilter, showToast } = useUi.getState()
   return useMutation({
-    mutationFn: ({ title, kind }) => api('/api/videos', { method: 'POST', body: { title, kind } }).then((r) => r.data),
+    mutationFn: ({ title, kind, format }) => api('/api/videos', { method: 'POST', body: { title, kind, format } }).then((r) => r.data),
     onSuccess: (v) => {
       replaceVideo(qc, v)
       select(v.id)
@@ -81,7 +81,8 @@ export function useAiIdeas() {
   const qc = useQueryClient()
   const { select, setFilter, showToast } = useUi.getState()
   return useMutation({
-    mutationFn: (kind) => api(`/api/ai/ideas${kind ? `?kind=${encodeURIComponent(kind)}` : ''}`, { method: 'POST' }),
+    mutationFn: ({ kind, format } = {}) =>
+      api(`/api/ai/ideas?${new URLSearchParams({ ...(kind && { kind }), ...(format && { format }) })}`, { method: 'POST' }),
     onSuccess: ({ data, message }) => {
       qc.setQueryData(['videos'], (old = []) => [...data, ...old])
       if (data[0]) select(data[0].id)

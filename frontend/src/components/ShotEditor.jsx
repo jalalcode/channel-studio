@@ -182,6 +182,7 @@ export default function ShotEditor({ video: v }) {
   if (q.isError) return <p className="note my-3">تعذّر تحميل تصميم اللقطات: {q.error.message}</p>
   if (!draft || !story) return null
 
+  const wide = (story.layout?.width || 1080) >= (story.layout?.height || 1920)
   const sc = data.scenes[scene]
   const words = sc.words
   const beats = draft[scene].beats
@@ -341,8 +342,8 @@ export default function ShotEditor({ video: v }) {
         ))}
       </div>
 
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-[minmax(0,1fr)_240px]">
-        <div className="order-2 min-w-0 md:order-1">
+      <div className={`grid grid-cols-[minmax(0,1fr)] gap-4 ${wide ? '' : 'md:grid-cols-[minmax(0,1fr)_240px]'}`}>
+        <div className={`order-2 min-w-0 ${wide ? "" : "md:order-1"}`}>
           <label htmlFor="sb-section">اسم القسم (الشارة أعلى الشاشة)</label>
           <input
             id="sb-section"
@@ -438,8 +439,8 @@ export default function ShotEditor({ video: v }) {
           </div>
         </div>
 
-        <div className="order-1 md:order-2">
-          <div className="md:sticky md:top-4">
+        <div className={wide ? 'order-1 mx-auto w-full max-w-[560px]' : 'order-1 md:order-2'}>
+          <div className={wide ? '' : 'md:sticky md:top-4'}>
             <ShotPreview story={story} range={range} seek={seek} />
             <p className="note mt-1 flex items-center gap-1">
               <Sparkles className="size-3.5" /> المعاينة بلا صوت، والفيديو النهائي بنفس الحركة.

@@ -1,14 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { Pause, Play } from 'lucide-react'
 
-const W = 1080
-const H = 1920
-
 /**
  * The real motion template (the one the render uses) in an iframe, posed by renderAt(t) in a loop.
  * story: the preview story from the API. range: [start, end) to loop. seek: {t} jumps there.
  */
 export default function ShotPreview({ story, range, seek }) {
+  const W = story?.layout?.width || 1080
+  const H = story?.layout?.height || 1920
   const frame = useRef(null)
   const box = useRef(null)
   const [scale, setScale] = useState(0.25)
@@ -25,7 +24,7 @@ export default function ShotPreview({ story, range, seek }) {
     const ro = new ResizeObserver(() => setScale(el.clientWidth / W))
     ro.observe(el)
     return () => ro.disconnect()
-  }, [])
+  }, [W])
 
   // (re)build the scenes whenever the story changes
   useEffect(() => {
