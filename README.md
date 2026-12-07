@@ -22,3 +22,5 @@ cd frontend && npm install && npm run dev
 افتح http://localhost:5173. للتشغيل بأمر واحد: `npm run build` في `frontend/` ثم شغّل الـ backend وافتح http://localhost:8000.
 
 التفاصيل: [دليل المطور](output/developer_guide.md) · [دليل المستخدم](output/user_manual.md)
+
+**توليد فيديو بالذكاء الاصطناعي عبر ComfyUI:** [أدوات `comfyui/`](comfyui/README.md) · [الدورة من الصفر إلى الاحتراف](output/comfyui_course.md)

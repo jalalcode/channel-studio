@@ -7,3 +7,5 @@ __pycache__/
 *.db
 backend/media/
 .pytest_cache/
+comfyui/renders/
+comfyui/scenes.json

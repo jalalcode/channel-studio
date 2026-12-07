@@ -1,0 +1,24 @@
+{
+  "defaults": {
+    "mode": "t2v",
+    "width": 832,
+    "height": 480,
+    "frames": 81,
+    "fps": 16,
+    "steps": 30,
+    "cfg": 6,
+    "frame_multiple": 4
+  },
+  "workflows": {
+    "t2v": "workflows/wan_t2v_api.json",
+    "i2v": "workflows/wan_i2v_api.json",
+    "v2v": "workflows/wan_vace_v2v_api.json"
+  },
+  "negative": "blurry, low quality, distorted, static, watermark, text",
+  "audio": null,
+  "scenes": [
+    {"id": "s01", "prompt": "Dawn over an ancient walled city, aerial drone shot, cinematic", "seed": 101},
+    {"id": "s02", "prompt": "A merchant opens the wooden door of his shop, warm morning light, medium shot", "seed": 102},
+    {"id": "s03", "prompt": "Children running through narrow alleys, tracking shot", "frames": 49}
+  ]
+}
