@@ -44,6 +44,12 @@ def provider_chain() -> list[str]:
     return chain + ["edge", "silent"]
 
 
+def voice_signature() -> str:
+    """Everything that changes how the narration sounds; a change means the audio must be redone."""
+    s = get_settings()
+    return "|".join([",".join(provider_chain()), s.elevenlabs_voice_id, s.elevenlabs_model, s.edge_voice])
+
+
 def estimate_seconds(scene: Scene) -> float:
     words = len(scene.narration.split())
     return max(scene.planned, words / 2.4 + 0.4, 1.5)

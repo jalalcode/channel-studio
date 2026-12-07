@@ -90,3 +90,13 @@ def test_delete_and_restore(client):
     assert vid not in [v["id"] for v in data(client.get("/api/videos"))["data"]]
     data(client.post(f"/api/videos/{vid}/restore"))
     assert vid in [v["id"] for v in data(client.get("/api/videos"))["data"]]
+
+
+def test_voice_signature_follows_voice_settings(monkeypatch):
+    from app.core.config import get_settings
+    from app.services import tts
+
+    before = tts.voice_signature()
+    assert tts.voice_signature() == before  # same settings: the narration is reused
+    monkeypatch.setattr(get_settings(), "elevenlabs_voice_id", "another-voice")
+    assert tts.voice_signature() != before  # new voice: the narration is redone
