@@ -67,7 +67,8 @@ export function useCreateVideo() {
   const qc = useQueryClient()
   const { select, setFilter, showToast } = useUi.getState()
   return useMutation({
-    mutationFn: ({ title, kind, format }) => api('/api/videos', { method: 'POST', body: { title, kind, format } }).then((r) => r.data),
+    mutationFn: ({ title, kind, format, mode = 'motion', genre = 'history' }) =>
+      api('/api/videos', { method: 'POST', body: { title, kind, format, mode, genre } }).then((r) => r.data),
     onSuccess: (v) => {
       replaceVideo(qc, v)
       select(v.id)

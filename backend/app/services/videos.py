@@ -6,7 +6,7 @@ from sqlmodel import Session, col, select
 from app.core.responses import AppError
 from app.models import Video
 from app.models.video import STAGES
-from app.services import formats, jobs, kinds, studio
+from app.services import drama, drama_media, fal, formats, jobs, kinds, race, studio, texts
 
 
 def to_dict(v: Video) -> dict[str, Any]:
@@ -21,7 +21,25 @@ def to_dict(v: Video) -> dict[str, Any]:
         "video_duration": v.video_duration,
         "video_approved": v.video_approved,
         "job": {"kind": v.job_kind, "status": v.job_status, "progress": round(v.job_progress, 3), "message": v.job_message},
+        "mode": v.mode,
+        "animate": v.animate,
+        "genre": v.genre,
+        "drama": _drama_info(v) if v.mode == "drama" else None,
+        "race": _race_info(v) if v.mode == "race" else None,
     }
+
+
+def _race_info(v: Video) -> dict:
+    r = race.parse(v.script)
+    return {"items": len(r.items), "periods": len(r.periods), "first": r.periods[0] if r.periods else "",
+            "last": r.periods[-1] if r.periods else "", "problems": r.errors if v.script.strip() else [],
+            "flags": sum(1 for it in r.items if it.flag)}
+
+
+def _drama_info(v: Video) -> dict:
+    d = drama.parse(v.script)
+    return {"shots": len(d.shots), "characters": sorted(d.characters), "problems": drama.problems(d) if v.script.strip() else [],
+            "cost": drama_media.estimate(d), "fal": fal.enabled()}
 
 
 def list_videos(s: Session) -> list[Video]:
@@ -47,8 +65,13 @@ def _not_busy(v: Video) -> None:
         raise AppError("busy", "انتظر حتى ينتهي التوليد الجاري")
 
 
-def create(s: Session, title: str, kind: str | None = None, fmt: str | None = None) -> Video:
-    return _save(s, Video(title=title.strip(), kind=kinds.valid(kind), format=formats.valid(fmt)))
+def create(s: Session, title: str, kind: str | None = None, fmt: str | None = None,
+           mode: str = "motion", genre: str = "history") -> Video:
+    mode = mode if mode in ("motion", "drama", "race") else "motion"
+    genre = genre if mode == "drama" and genre in drama.GENRES else "history"
+    # drama and race layouts are made for a vertical frame
+    fmt = formats.valid(fmt) if mode == "motion" else "vertical"
+    return _save(s, Video(title=title.strip(), kind=kinds.valid(kind), format=fmt, mode=mode, genre=genre))
 
 
 def update(s: Session, v: Video, data: dict[str, Any]) -> Video:
@@ -56,13 +79,22 @@ def update(s: Session, v: Video, data: dict[str, Any]) -> Video:
         _not_busy(v)
         v.script = data["script"]
         _invalidate_media(v)
+    if data.get("animate") is not None and bool(data["animate"]) != v.animate:
+        _not_busy(v)
+        v.animate = bool(data["animate"])
+        # the voice still fits; the video must be made again with (or without) the moving clips
+        v.video_path = v.video_hash = v.video_duration = None
+        v.video_approved = False
+        if v.stage >= 5:
+            v.stage = 4
     if data.get("kind") is not None and kinds.valid(data["kind"]) != v.kind:
         _not_busy(v)
         v.kind = kinds.valid(data["kind"])
         _video_outdated(s, v)  # new colours and shot style
-    if data.get("format") is not None and formats.valid(data["format"]) != v.format:
+    fmt = data.get("format")
+    if fmt is not None and v.mode == "motion" and formats.valid(fmt) != v.format:
         _not_busy(v)
-        v.format = formats.valid(data["format"])
+        v.format = formats.valid(fmt)
         v.plat = [p for p in v.plat if p in formats.get(v.format)["platforms"]]
         _video_outdated(s, v)  # another frame size
     if data.get("title") is not None:
@@ -96,8 +128,16 @@ def set_script(s: Session, v: Video, script: str) -> Video:
 
 def use_template(s: Session, v: Video) -> Video:
     if not v.script.strip():
-        c = studio.get_studio(s)["channel"]
-        v.script = kinds.starter_script(v.kind, v.title, int(c.get("len") or 45), c["cta"])
+        st = studio.get_studio(s)
+        if v.mode == "drama":
+            make = {"cartoon": texts.cartoon_template, "ad": texts.ad_template,
+                    "beforeafter": texts.before_after_template}.get(v.genre, texts.drama_template)
+            v.script = make(st, v.title)
+        elif v.mode == "race":
+            v.script = texts.race_template(st, v.title)
+        else:
+            c = st["channel"]
+            v.script = kinds.starter_script(v.kind, v.title, int(c.get("len") or 45), c["cta"])
     v.stage = max(v.stage, 1)
     return _save(s, v)
 
@@ -107,9 +147,13 @@ def advance(s: Session, v: Video) -> Video:
     st = v.stage
     if st in (0, 1) and not v.script.strip():
         raise AppError("script_required", "اكتب السكربت أولًا")
+    if st in (0, 1) and v.mode == "drama" and (probs := drama.problems(drama.parse(v.script))):
+        raise AppError("drama_script", " ".join(probs))
+    if st in (0, 1) and v.mode == "race" and (errs := race.parse(v.script).errors):
+        raise AppError("race_data", " ".join(errs))
     if st == 2 and not all(v.checks):
         raise AppError("checks_required", "أكمل بنود الاعتماد الثلاثة")
-    if st == 3 and not v.audio_path:
+    if st == 3 and not v.audio_path and v.mode != "race":  # a race has music only
         raise AppError("voice_required", "ولّد الصوت أولًا")
     if st == 4:
         raise AppError("watch_required", "ولّد الفيديو وشاهده ثم وافق عليه قبل الجدولة")
@@ -131,6 +175,8 @@ def start_job(s: Session, v: Video, kind: str) -> Video:
         raise AppError("not_approved", "اعتمد السكربت أولًا")
     if not v.script.strip():
         raise AppError("script_required", "السكربت فاضي")
+    if kind == "voice" and v.mode == "race":
+        raise AppError("no_voice", "سباق الأعمدة بلا تعليق صوتي، فيه موسيقى فقط")
     if kind == "render":
         # regenerating from the schedule step takes the video back to review
         v.stage = 4

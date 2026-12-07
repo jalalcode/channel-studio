@@ -29,7 +29,8 @@ export default function StageAction({ video: v }) {
   const { data: studio } = useStudio()
   const [date, setDate] = useState(v.date || today())
   const [shots, setShots] = useState(false)
-  const kind = useKinds().byId[v.kind]
+  const kinds = useKinds()
+  const kind = v.mode === 'motion' ? kinds.byId[v.kind] : null
   const fmt = useFormats().byId[v.format]
   const platforms = fmt?.platforms || []
   const motion = meta?.video_style === 'motion'
@@ -37,15 +38,33 @@ export default function StageAction({ video: v }) {
   const running = v.job.status === 'running'
   const run = (action, extra) => act.mutate({ id: v.id, action, ...extra })
   const busy = act.isPending || running
+  const drama = v.mode === 'drama'
+  const race = v.mode === 'race'
+  const shotsEditable = motion && v.mode === 'motion' // drama and race have no designed shots
 
   switch (v.stage) {
     case 0:
       return (
-        <Box title="الفكرة جاهزة؟ خلّ الكاتب يشتغل" text={`وكيل الكاتب يكتب سكربت ${studio?.channel.len ?? 45} ثانية حسب CLAUDE.md${kind ? ` بهيكل «${kind.name}»: ${kind.desc}` : ''}.`}>
+        <Box
+          title="الفكرة جاهزة؟ خلّ الكاتب يشتغل"
+          text={
+            race
+              ? 'الصق بياناتك (من Sheets أو Excel أو CSV) أو ابدأ من قالب. يجهّز Claude مسودة أرقام، لكن تحقق منها من المصدر قبل النشر.'
+              : drama && v.genre === 'beforeafter'
+              ? 'يكتب الكاتب إعلان «قبل وبعد»: لقطات مقارنة تنزلق من «قبل» إلى «بعد» بنفس الكادر، ثم المنتج وطريقة استعماله، وبطاقة ختام بالعلامة والسعر. راجع السعر، واجعل النتيجة صادقة.'
+              : drama && v.genre === 'ad'
+              ? 'يكتب الكاتب إعلانًا قصيرًا بصور ثلاثية الأبعاد: المنتج بوصف ثابت في كل لقطة، عنوان كبير لكل لقطة، صوت إعلاني بلهجة القناة، وبطاقة ختام بالعلامة والسعر وطريقة الطلب. راجع السعر قبل النشر.'
+              : drama && v.genre === 'cartoon'
+              ? `يكتب الكاتب فيديو كرتون ${studio?.channel.len ?? 45} ثانية: حيوان لطيف بشكل ثابت يتكلم بلهجة القناة.`
+              : drama
+              ? `يكتب الكاتب دراما ${studio?.channel.len ?? 45} ثانية: شخصيات بوصف ثابت، وحوار، ووصف صورة وحركة لكل لقطة.`
+              : `وكيل الكاتب يكتب سكربت ${studio?.channel.len ?? 45} ثانية حسب CLAUDE.md${kind ? ` بهيكل «${kind.name}»: ${kind.desc}` : ''}.`
+          }
+        >
           <div className="flex flex-wrap gap-2">
             {ai && (
               <button className="btn btn-pri" disabled={write.isPending} onClick={() => write.mutate(v.id)}>
-                <Sparkles className="size-4" /> {write.isPending ? 'الكاتب يكتب…' : 'اكتب السكربت مع Claude'}
+                <Sparkles className="size-4" /> {write.isPending ? 'الكاتب يكتب…' : race ? 'جهّز مسودة البيانات مع Claude' : 'اكتب السكربت مع Claude'}
               </button>
             )}
             <button className={`btn ${ai ? '' : 'btn-pri'}`} onClick={() => run('template', { toast: false })}>{kind ? `ابدأ من هيكل «${kind.name}»` : 'ابدأ من قالب'}</button>
@@ -90,6 +109,12 @@ export default function StageAction({ video: v }) {
         </Box>
       )
     case 3:
+      if (race)
+        return (
+          <Box title="بلا تعليق صوتي" text="سباق الأعمدة فيه موسيقى فقط (من backend/assets/music/race أو موسيقى مولّدة).">
+            <button className="btn btn-pri" disabled={busy} onClick={() => run('advance')}>انتقل للرندر</button>
+          </Box>
+        )
       return (
         <Box title="الصوت" text="ولّد التعليق الصوتي واسمعه لتتأكد من الإيقاع قبل الرندر.">
           <div className="flex flex-wrap gap-2">
@@ -116,12 +141,13 @@ export default function StageAction({ video: v }) {
           }
         >
           {!running && <VideoPlayer video={v} />}
+          {drama && <DramaOptions video={v} busy={busy} act={act} />}
           <div className="flex flex-wrap gap-2">
             <button className={`btn ${v.video_url ? '' : 'btn-pri'}`} disabled={busy} onClick={() => run('render')}>
               {v.video_url ? <RefreshCw className="size-4" /> : <Clapperboard className="size-4" />}
               {v.video_url ? 'أعد توليد الفيديو' : 'ولّد الفيديو'}
             </button>
-            {motion && (
+            {shotsEditable && (
               <button className={`btn ${shots ? 'border-ember' : ''}`} disabled={running} onClick={() => setShots((x) => !x)} aria-expanded={shots}>
                 <LayoutTemplate className="size-4" /> {shots ? 'أخفِ تصميم اللقطات' : 'صمّم اللقطات'}
               </button>
@@ -136,7 +162,7 @@ export default function StageAction({ video: v }) {
             )}
           </div>
           <JobProgress job={v.job} />
-          {motion && shots && !running && <ShotEditor video={v} />}
+          {shotsEditable && shots && !running && <ShotEditor video={v} />}
           <button
             className="btn mt-3 min-h-9 border-0 bg-transparent px-0 text-sm text-mute"
             onClick={() => copyText(`/produce ${v.title}\n\nالسكربت المعتمد:\n${v.script}\n\nالصوت جاهز، كمّل من مرحلة الرندر.`)}
@@ -187,4 +213,36 @@ export default function StageAction({ video: v }) {
         </Box>
       )
   }
+}
+
+function DramaOptions({ video: v, busy, act }) {
+  const info = v.drama || {}
+  const cost = info.cost || {}
+  const usd = (n) => `$${(n ?? 0).toFixed(2)}`
+  return (
+    <div className="mb-3 rounded-xl border border-line p-3 text-sm">
+      {!info.fal && (
+        <p className="mb-2 border-s-[3px] border-amber ps-2 text-mute">
+          بدون FAL_KEY تظهر صور مؤقتة للمعاينة (التوقيت والأصوات والترجمة). أضف المفتاح في backend/.env لتوليد الصور الحقيقية.
+        </p>
+      )}
+      <p className="text-mute">
+        {info.shots} لقطة · {info.characters?.length ?? 0} شخصيات · الصور حتى {usd(cost.images)} (الصور المحفوظة لا تُدفع مرتين)
+      </p>
+      <label className="mt-2 flex min-h-9 items-center gap-2.5 text-base font-normal">
+        <input
+          type="checkbox"
+          className="size-[22px] flex-none"
+          checked={!!v.animate}
+          disabled={busy || !info.fal}
+          onChange={(e) => {
+            if (e.target.checked && !window.confirm(`تحريك المشاهد بالفيديو يكلّف تقريبًا حتى ${usd(cost.video)} إضافية من رصيد fal.ai. تكمل؟`)) return
+            act.mutate({ id: v.id, method: 'PATCH', body: { animate: e.target.checked } })
+          }}
+        />
+        حرّك المشاهد بالفيديو (≈ {usd(cost.video)} إضافية)
+      </label>
+      <p className="note">جرّب أولًا بالصور الثابتة، وإن أعجبتك القصة فعّل التحريك ثم «ولّد الفيديو».</p>
+    </div>
+  )
 }

@@ -56,6 +56,7 @@ export default function VideoDetail({ video: v, videos }) {
         className="rounded-none border-0 border-b bg-transparent px-0 py-1 font-display text-[22px] font-bold"
       />
 
+      {v.mode === 'motion' && (
       <div className="mt-3">
         <KindPicker
           value={v.kind}
@@ -78,6 +79,7 @@ export default function VideoDetail({ video: v, videos }) {
           />
         </div>
       </div>
+      )}
 
       <StageAction key={v.id} video={v} />
 
@@ -101,10 +103,32 @@ export default function VideoDetail({ video: v, videos }) {
         readOnly={locked}
         value={script}
         onChange={(e) => setScript(e.target.value)}
-        placeholder="مشهد 1 (0-2ث): الخطاف… | على الشاشة: كلمة"
+        placeholder={v.mode === 'race' ? 'العنوان: …\nالبيانات:\nالاسم,2000,2001\nفرنسا,77,75' : v.mode === 'drama' ? 'لقطة 1 [قريبة] الملك: ماذا تفعلون؟ | EN: What are you doing? | صورة: … | حركة: …' : 'مشهد 1 (0-2ث): الخطاف… | على الشاشة: كلمة'}
         className={locked ? 'opacity-80' : ''}
+        dir="auto"
       />
-      <p className="note mt-1">سطر لكل مشهد: «مشهد N (من-إلىث): النص المنطوق | على الشاشة: كلمة مفتاحية».</p>
+      {v.mode === 'race' ? (
+        <div className="note mt-1 space-y-0.5">
+          <p>أسطر الإعداد: «العنوان:»، «الوصف:»، «الوحدة:»، «المصدر:»، «الأعمدة: 12»، «الختام: جملة | جملة»، ثم «البيانات:» وتحته الجدول.</p>
+          <p>الجدول: سطر العناوين «الاسم,2000,2001,…» ثم سطر لكل عنصر. يمكنك لصقه مباشرة من Google Sheets أو Excel. أسماء الدول تأخذ علمها ولونه تلقائيًا.</p>
+          {v.race && !v.race.problems?.length && v.race.items > 0 && (
+            <p className="text-teal">{v.race.items} عنصرًا ({v.race.flags} بعلم) · {v.race.periods} فترة من {v.race.first} إلى {v.race.last}</p>
+          )}
+          {v.race?.problems?.map((p) => (
+            <p key={p} className="border-s-[3px] border-ember ps-2 text-ember">{p}</p>
+          ))}
+        </div>
+      ) : v.mode === 'drama' ? (
+        <div className="note mt-1 space-y-0.5">
+          <p>اختياري: «النوع: كرتون» أو «النوع: إعلان» و«اللهجة: مغربية» (تختار أصوات اللهجة). للإعلان: «الراوي: امرأة»، و«العلامة:» و«السعر:» و«الطلب:» لبطاقة الختام، و«| نص: …» لعنوان كل لقطة. لقطة «قبل وبعد»: «| قبل: …» (الصورة قبل) و«صورة:» (نفس الكادر بعد). سطر «الأسلوب:» و«المكان:» بالإنجليزية، ثم سطر لكل شخصية: «الشخصية الاسم: وصف ثابت بالإنجليزية | صوت: رجل كبير / رجل شاب / امرأة / طفل».</p>
+          <p>ثم سطر لكل لقطة: «لقطة N [واسعة/متوسطة/قريبة] المتكلم أو الراوي: الجملة | EN: الترجمة | صورة: ما يظهر | حركة: ما يتحرك | مع: من في الصورة».</p>
+          {v.drama?.problems?.map((p) => (
+            <p key={p} className="border-s-[3px] border-ember ps-2 text-ember">{p}</p>
+          ))}
+        </div>
+      ) : (
+        <p className="note mt-1">سطر لكل مشهد: «مشهد N (من-إلىث): النص المنطوق | على الشاشة: كلمة مفتاحية».</p>
+      )}
     </div>
   )
 }

@@ -229,29 +229,210 @@ const POSE = {
 }
 
 // ---------- caption ----------
-const GROUP = 4
+// Words are grouped into short phrases (at most MAX_WORDS words / MAX_CHARS letters, split at
+// punctuation) shown one phrase at a time; the spoken word is coloured, upcoming ones dimmed.
+const MAX_WORDS = 3
+const MAX_CHARS = 17
+const PUNCT = /[،,.؟?!:؛]$/
+function groupWords(words) {
+  const groups = []
+  let cur = []
+  let chars = 0
+  words.forEach((w, i) => {
+    const len = [...w.w].length
+    if (cur.length && (cur.length >= MAX_WORDS || chars + len > MAX_CHARS)) { groups.push(cur); cur = []; chars = 0 }
+    cur.push(i)
+    chars += len + 1
+    if (PUNCT.test(w.w)) { groups.push(cur); cur = []; chars = 0 }
+  })
+  if (cur.length) groups.push(cur)
+  return groups
+}
 function poseCaption(t) {
   const cap = $('#caption')
   const caps = story.captions
-  const sc = caps.find((s) => t >= s.start && t < s.end) || caps[caps.length - 1]
+  const found = caps.findIndex((s) => t >= s.start && t < s.end)
+  const sc = found < 0 ? caps[caps.length - 1] : caps[found]
   const words = sc.words
   if (!words.length) { cap.style.opacity = 0; return }
   let i = words.findIndex((w) => t < w.e)
   if (i < 0) i = words.length - 1
   if (t < words[0].s) i = 0
-  const g = Math.floor(i / GROUP)
+  const g = sc.groups.findIndex((grp) => grp.includes(i))
+  const grp = sc.groups[g]
   const key = `${caps.indexOf(sc)}:${g}`
   if (cap.dataset.key !== key) {
     cap.dataset.key = key
-    cap.innerHTML = words.slice(g * GROUP, g * GROUP + GROUP).map((w) => `<span class="w">${esc(w.w)}</span>`).join('')
+    cap.innerHTML = grp.map((k) => `<span class="w">${esc(words[k].w.replace(PUNCT, ''))}</span>`).join('')
   }
-  const spans = cap.querySelectorAll('.w')
-  spans.forEach((s, k) => s.classList.toggle('on', g * GROUP + k === i && t >= words[0].s))
-  const groupStart = words[g * GROUP].s
-  const k = pop(t, Math.max(sc.start, groupStart - 0.05), 0.3)
-  const tilt = (g % 2 ? 1.6 : -1.6)
-  cap.style.transform = `translateX(-50%) rotate(${tilt}deg) scale(${lerp(0.85, 1, k)})`
-  cap.style.opacity = clamp(k * 2) * (1 - prog(t, sc.end - 0.12, 0.12))
+  const started = t >= words[0].s
+  cap.querySelectorAll('.w').forEach((span, n) => {
+    const k = grp[n]
+    span.classList.toggle('on', k === i && started)
+    span.classList.toggle('next', k > i || !started)
+    const p = pop(t, words[k].s - 0.04, 0.28)
+    const s = k === i && started ? lerp(0.8, 1.08, p) : (k < i ? 1 : 0.94)
+    span.style.transform = `scale(${s}) translateY(${k === i && started ? lerp(18, 0, clamp(p)) : 0}px)`
+  })
+  const groupStart = words[grp[0]].s
+  const k = pop(t, Math.max(sc.start, groupStart - 0.06), 0.3)
+  cap.style.transform = `translateX(-50%) scale(${lerp(0.7, 1, k)})`
+  cap.style.opacity = clamp(k * 2) * (1 - prog(t, sc.end - 0.1, 0.1))
+}
+
+// ---------- drama subtitle ----------
+// The whole line, English above Arabic; the spoken Arabic word is lightly coloured.
+function poseSubtitle(t) {
+  const caps = story.captions
+  let i = caps.findIndex((s) => t < s.end)
+  if (i < 0) i = caps.length - 1
+  const sc = caps[i]
+  const box = $('#subtitle')
+  if (box.dataset.key !== String(i)) {
+    box.dataset.key = String(i)
+    box.querySelector('.en').textContent = sc.line_en || ''
+    const tokens = (sc.line || sc.words.map((w) => w.w).join(' ')).split(/\s+/).filter(Boolean)
+    let spoken = 0
+    box.querySelector('.ar').innerHTML = tokens
+      .map((w) => (/[\p{L}\p{N}]/u.test(w) ? `<span data-k="${spoken++}">${esc(w)}</span>` : `<span>${esc(w)}</span>`))
+      .join(' ')
+  }
+  const spans = box.querySelectorAll('.ar span[data-k]')
+  const cur = sc.words.findIndex((w) => t >= w.s && t < w.e)
+  spans.forEach((sp) => sp.classList.toggle('on', Number(sp.dataset.k) === cur))
+  const first = sc.words.length ? sc.words[0].s : sc.start
+  const k = easeOut(prog(t, Math.max(sc.start, first - 0.15), 0.25))
+  box.style.opacity = k * (1 - prog(t, sc.end - 0.15, 0.15))
+  box.style.transform = `translateX(-50%) translateY(${lerp(16, 0, k)}px)`
+}
+
+// ---------- ad ----------
+// Each shot's headline pops in and settles; on the last shot the closing card rises in.
+function poseAd(t) {
+  const caps = story.captions
+  let i = caps.findIndex((s) => t < s.end)
+  if (i < 0) i = caps.length - 1
+  const sc = caps[i]
+  const title = $('#adtitle')
+  const card = story.end_card || {}
+  const ending = i === caps.length - 1 && Object.keys(card).length > 0
+  document.body.classList.toggle('ending', ending)
+  if (title.dataset.key !== String(i)) {
+    title.dataset.key = String(i)
+    title.textContent = ending ? '' : sc.text || ''
+    title.dataset.text = title.textContent
+  }
+  const k = easeOut(prog(t, sc.start + 0.05, 0.4))
+  title.style.opacity = clamp(k * 1.6) * (1 - prog(t, sc.end - 0.18, 0.18))
+  title.style.transform = `translateY(${lerp(-40, 0, k)}px) scale(${lerp(1.25, 1, k)})`
+  title.style.letterSpacing = `${lerp(14, 0, k)}px`
+  const box = $('#endcard')
+  if (!ending) { box.style.opacity = 0; return }
+  const c = easeOut(prog(t, sc.start + 0.1, 0.55))
+  box.style.opacity = clamp(c * 1.4)
+  box.style.transform = `translateY(${lerp(120, 0, c)}px) scale(${lerp(0.92, 1, c)})`
+  const price = box.querySelector('.price')
+  const p = easeOut(prog(t, sc.start + 0.45, 0.4))
+  price.style.transform = `scale(${lerp(0.4, 1, p) + Math.sin(prog(t, sc.start + 0.85, 0.5) * Math.PI) * 0.08})`
+}
+
+// ---------- before/after ----------
+// The "before" picture covers the frame, then a divider slides across to show the "after" one:
+// hold, sweep to a half-and-half split, hold, sweep the rest. Labels sit in each side's middle.
+function poseReveal(t) {
+  const caps = story.captions
+  let i = caps.findIndex((s) => t < s.end)
+  if (i < 0) i = caps.length - 1
+  const sc = caps[i]
+  const before = sc.bg && sc.bg.before
+  const show = (v) => ['#reveal', '#rvline', '#rvlab-b', '#rvlab-a'].forEach((q) => ($(q).style.display = v ? 'block' : 'none'))
+  if (!before) { show(false); return null }
+  show(true)
+  const layer = i % 2 ? $('#fb') : $('#fa') // the "after" picture, with its slow zoom
+  const im = $('#rvimg')
+  let pending = null
+  if (im.dataset.src !== before) {
+    im.dataset.src = before
+    im.src = before
+    pending = im.decode().catch(() => null)
+  }
+  im.style.transform = layer.style.transform
+  const d = sc.end - sc.start
+  const lt = t - sc.start
+  let x = 1 // share of the width still showing "before" (from the left)
+  if (lt > d * 0.28) x = lerp(1, 0.5, easeInOut(prog(lt, d * 0.28, d * 0.24)))
+  if (lt > d * 0.68) x = lerp(0.5, 0, easeInOut(prog(lt, d * 0.68, d * 0.2)))
+  const W = story.layout ? story.layout.width : 1080
+  const fade = 1 - prog(t, sc.end - 0.15, 0.15)
+  $('#reveal').style.clipPath = `inset(0 ${((1 - x) * 100).toFixed(2)}% 0 0)`
+  $('#reveal').style.opacity = 1
+  const line = $('#rvline')
+  line.style.left = `${x * W}px`
+  line.style.opacity = (x > 0.002 && x < 0.998 ? 1 : 0) * fade
+  const lb = $('#rvlab-b')
+  const la = $('#rvlab-a')
+  lb.style.left = `${(x * W) / 2}px`
+  la.style.left = `${((1 + x) * W) / 2}px`
+  const intro = easeOut(prog(lt, 0.1, 0.35))
+  lb.style.opacity = clamp((x - 0.12) * 5) * intro * fade
+  la.style.opacity = clamp((0.88 - x) * 5) * fade
+  return pending
+}
+
+// ---------- footage ----------
+// Scene i shows on layer i % 2; the next scene fades in over the last XFADE seconds,
+// and every clip slowly zooms (in on even scenes, out on odd ones) for a moving camera.
+let XFADE = 0.35 // drama: 0.2, nearly a cut
+const layers = () => [$('#fa'), $('#fb')]
+function frameSrc(bg, lt) {
+  if (bg.kind === 'image') return bg.src
+  const n = Math.min(bg.count, Math.max(1, Math.floor(lt * bg.fps) + 1))
+  return `${bg.dir}${String(n).padStart(5, '0')}.jpg`
+}
+function setLayer(img, bg, lt, d, i, opacity, z) {
+  const src = frameSrc(bg, lt)
+  const p = clamp(lt / Math.max(0.1, d))
+  const zoom = i % 2 ? lerp(1.16, 1.04, p) : lerp(1.04, 1.16, p)
+  const pan = (i % 3 - 1) * 24 * p
+  img.style.transform = `scale(${zoom}) translateX(${pan}px)`
+  img.style.opacity = opacity
+  img.style.zIndex = z
+  if (img.dataset.src !== src) {
+    img.dataset.src = src
+    img.src = src
+    return img.decode().catch(() => null)
+  }
+  return null
+}
+function poseFootage(t) {
+  const caps = story.captions
+  let i = caps.findIndex((s) => t < s.end)
+  if (i < 0) i = caps.length - 1
+  const [a, b] = layers()
+  const pending = []
+  const cur = caps[i]
+  const next = caps[i + 1]
+  const used = new Set()
+  if (cur.bg) {
+    const img = i % 2 ? b : a
+    pending.push(setLayer(img, cur.bg, t - cur.start, cur.end - cur.start, i, 1, 1))
+    used.add(img)
+  }
+  if (next && next.bg && t > cur.end - XFADE) {
+    const img = (i + 1) % 2 ? b : a
+    const p = easeInOut(prog(t, cur.end - XFADE, XFADE))
+    // a before/after shot comes in on its "before" picture, which the reveal then uncovers
+    const nbg = next.bg.before ? { kind: 'image', src: next.bg.before } : next.bg
+    pending.push(setLayer(img, nbg, 0, next.end - next.start, i + 1, p, 2))
+    used.add(img)
+  }
+  for (const img of [a, b]) if (!used.has(img)) img.style.opacity = 0
+  // the shade follows whether this moment has footage, so scenes without it keep the plain look
+  const has = (s) => (s && s.bg ? 1 : 0)
+  const shade = next && t > cur.end - XFADE ? lerp(has(cur), has(next), easeInOut(prog(t, cur.end - XFADE, XFADE))) : has(cur)
+  $('#shade').style.opacity = shade
+  $('#footage').style.opacity = 1
+  return pending.filter(Boolean)
 }
 
 // ---------- chip ----------
@@ -289,6 +470,27 @@ window.setup = function (s) {
   const stage = $('#stage')
   stage.innerHTML = ''
   $('#caption').dataset.key = ''
+  $('#subtitle').dataset.key = ''
+  document.body.classList.remove('drama', 'cartoon', 'ad', 'beforeafter', 'ending', 'has-footage')
+  XFADE = 0.35
+  if (s.mode === 'race') {
+    return document.fonts.ready.then(() => document.fonts.load('700 40px Readex')).then(() => window.Race.setup(s)).then(() => true)
+  }
+  if (s.mode === 'drama') {
+    document.body.classList.add('drama', 'has-footage')
+    if (s.genre === 'cartoon') document.body.classList.add('cartoon')
+    if (s.genre === 'ad' || s.genre === 'beforeafter') {
+      document.body.classList.add('ad')
+      if (s.genre === 'beforeafter') document.body.classList.add('beforeafter')
+      const card = s.end_card || {}
+      ;['brand', 'price', 'cta'].forEach((k) => ($('#endcard .' + k).textContent = card[k] || ''))
+    }
+    XFADE = 0.2
+    $('#watermark').textContent = s.watermark || ''
+    return document.fonts.ready.then(() => document.fonts.load('700 40px Readex')).then(() => true)
+  }
+  s.captions.forEach((c) => { c.groups = groupWords(c.words) })
+  if (s.captions.some((c) => c.bg)) document.body.classList.add('has-footage')
   // a section keeps its number and start time across consecutive scenes
   let no = 0
   let prev = null
@@ -308,6 +510,17 @@ window.setup = function (s) {
 }
 
 window.renderAt = function (t) {
+  if (story.mode === 'race') {
+    window.Race.pose(t)
+    return true
+  }
+  if (story.mode === 'drama') {
+    poseSubtitle(t)
+    if (story.genre === 'ad' || story.genre === 'beforeafter') poseAd(t)
+    const pending = poseFootage(t)
+    if (story.genre === 'beforeafter') { const r = poseReveal(t); if (r) pending.push(r) }
+    return pending.length ? Promise.all(pending).then(() => true) : true
+  }
   const scenes = story.shots
   let idx = scenes.findIndex((s) => t < s.end)
   if (idx < 0) idx = scenes.length - 1
@@ -334,5 +547,7 @@ window.renderAt = function (t) {
   })
   poseChip(t, idx)
   poseCaption(t)
-  return true
+  const pending = poseFootage(t)
+  // wait for new footage frames to decode, so the screenshot never catches an empty layer
+  return pending.length ? Promise.all(pending).then(() => true) : true
 }

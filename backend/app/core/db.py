@@ -22,6 +22,9 @@ def init_db() -> None:
 _NEW_COLUMNS = [
     ("video", "kind", "VARCHAR NOT NULL DEFAULT 'explainer'"),
     ("video", "format", "VARCHAR NOT NULL DEFAULT 'vertical'"),
+    ("video", "mode", "VARCHAR NOT NULL DEFAULT 'motion'"),
+    ("video", "animate", "BOOLEAN NOT NULL DEFAULT 0"),
+    ("video", "genre", "VARCHAR NOT NULL DEFAULT 'history'"),
 ]
 
 
@@ -34,6 +37,9 @@ def _add_missing_columns() -> None:
         for table, column, ddl in _NEW_COLUMNS:
             if table in insp.get_table_names() and column not in {c["name"] for c in insp.get_columns(table)}:
                 conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {column} {ddl}"))
+        if "video" in insp.get_table_names():
+            # an early build kept the production mode in "kind", which now names the video template
+            conn.execute(text("UPDATE video SET mode = kind, kind = 'explainer' WHERE kind IN ('motion', 'drama', 'race')"))
 
 
 def get_session() -> Iterator[Session]:

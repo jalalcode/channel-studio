@@ -11,7 +11,8 @@ from sqlmodel import Session
 from app.core.config import get_settings
 from app.core.db import engine
 from app.models import Video
-from app.services import media_tools, render, shots, studio, tts
+from app.services import (broll, drama, drama_media, media_tools, race, render, shots, soundtrack, storyboard, studio,
+                          tts)
 from app.services.script_parser import parse_script, script_hash
 
 log = logging.getLogger(__name__)
@@ -68,11 +69,22 @@ async def _guard(video_id: str, coro) -> None:
         _update(video_id, job_status="error", job_message=f"تعذّر الإكمال: {str(exc)[:300]}")
 
 
-async def _ensure_voice(v: Video, lo: float, hi: float) -> tuple[list[Path], str]:
-    """Reuse the narration if neither the script nor the voice settings changed, otherwise synthesize it."""
+def _scenes(v: Video):
+    """(scenes, one voice per scene or None, the parsed drama or None) for either kind of video."""
+    if v.mode == "drama":
+        d = drama.parse(v.script)
+        if probs := drama.problems(d):
+            raise ValueError(" ".join(probs))
+        return d.scenes(), drama.cast_voices(d, tts.narrator_voice()), d
     scenes = parse_script(v.script)
     if not scenes:
         raise ValueError("السكربت فاضي")
+    return scenes, None, None
+
+
+async def _ensure_voice(v: Video, lo: float, hi: float) -> tuple[list[Path], str]:
+    """Reuse the narration if neither the script nor the voice settings changed, otherwise synthesize it."""
+    scenes, voices, _ = _scenes(v)
     h = script_hash(v.script, tts.voice_signature())
     folder = video_dir(v.id) / "audio"
     clips = [folder / f"scene_{i:02d}.mp3" for i in range(len(scenes))]
@@ -85,7 +97,7 @@ async def _ensure_voice(v: Video, lo: float, hi: float) -> tuple[list[Path], str
     async def prog(p: float) -> None:
         _update(v.id, job_progress=lo + (hi - lo) * p)
 
-    clips, provider = await tts.synthesize_scenes(scenes, folder, prog)
+    clips, provider = await tts.synthesize_scenes(scenes, folder, prog, voices)
     narration = video_dir(v.id) / "narration.mp3"
     await asyncio.to_thread(media_tools.concat_audio, clips, narration)
     _update(v.id, audio_path=rel(narration), audio_hash=h, tts_provider=provider)
@@ -105,30 +117,52 @@ async def _voice(video_id: str) -> None:
 
 
 async def _render_motion(video_id: str, v: Video, st: dict, scenes, clips: list[Path], durations: list[float],
-                         out: Path) -> str:
-    """Animated video. Returns how the scenes were designed ("claude" | "auto")."""
+                         out: Path, notes: list[str]) -> str:
+    """Animated video: footage + motion scenes + captions, over narration, music and effects.
+    Returns how the scenes were designed ("claude" | "auto"); adds user-facing notes to `notes`."""
     from app.motion import render as motion
 
     base = video_dir(v.id)
     _update(video_id, job_message="يصمم المشاهد…", job_progress=0.36)
     designs, by = await shots.design(v, st, scenes)
+
+    footage = base / "footage"
+    shutil.rmtree(footage, ignore_errors=True)
+    backgrounds = None
+    if broll.enabled():
+        _update(video_id, job_message="يجلب لقطات الفيديو…", job_progress=0.37)
+        queries = [d.get("broll") or storyboard.guess_broll(f"{sc.narration} {sc.onscreen}", i)
+                   for i, (d, sc) in enumerate(zip(designs, scenes))]
+        backgrounds, failed = await broll.prepare(
+            queries, durations, footage, lambda p: _update(video_id, job_progress=0.37 + 0.05 * p))
+        if failed == len(scenes):
+            notes.append("تعذّر جلب لقطات الفيديو من Pexels (تحقق من المفتاح والإنترنت)، فاستُعملت الخلفية الداكنة.")
+        elif failed:
+            notes.append(f"لم توجد لقطات فيديو لـ {failed} من {len(scenes)} مشاهد، فظهرت بالخلفية الداكنة.")
+
     words = [tts.load_words(c, sc.narration, d - 0.4) for c, sc, d in zip(clips, scenes, durations)]
-    story = motion.build_story(designs, words, durations, shots.story_theme(v), v.format)
+    story = motion.build_story(designs, words, durations, shots.story_theme(v), v.format, backgrounds)
     story_path = base / "story.json"
     story_path.write_text(json.dumps(story, ensure_ascii=False), encoding="utf-8")
     narration = base / "narration_timeline.wav"
+    soundtrack_path = base / "soundtrack.wav"
     await asyncio.to_thread(motion.mix_audio, clips, durations, narration)
+    _update(video_id, job_message="يضيف الموسيقى والمؤثرات…", job_progress=0.43)
+    shot_starts = [sh["start"] for sh in story["shots"][1:]]
+    await asyncio.to_thread(soundtrack.mix, narration, story["duration"], shot_starts, v.id, soundtrack_path)
 
     total = round(story["duration"] * motion.FPS)
 
     def on_progress(p: float) -> None:
-        _update(video_id, job_message=f"يرسم الإطار {round(p * total)} من {total}…", job_progress=0.4 + 0.58 * p)
+        _update(video_id, job_message=f"يرسم الإطار {round(p * total)} من {total}…", job_progress=0.45 + 0.53 * p)
 
-    _update(video_id, job_message="يفتح المتصفح للرسم…", job_progress=0.4)
+    _update(video_id, job_message="يفتح المتصفح للرسم…", job_progress=0.45)
     try:
-        await asyncio.to_thread(motion.run_cli, story_path, narration, out, on_progress)
+        await asyncio.to_thread(motion.run_cli, story_path, soundtrack_path, out, on_progress)
     finally:
         narration.unlink(missing_ok=True)
+        soundtrack_path.unlink(missing_ok=True)
+        shutil.rmtree(footage, ignore_errors=True)
     return by
 
 
@@ -154,27 +188,114 @@ async def _render_classic(video_id: str, v: Video, st: dict, scenes, clips: list
     shutil.rmtree(seg_dir, ignore_errors=True)
 
 
+async def _render_drama(video_id: str, v: Video, st: dict, d, clips: list[Path], durations: list[float],
+                        out: Path, notes: list[str]) -> None:
+    """AI pictures (or clips) per shot, voiced lines with subtitles, dramatic music."""
+    from app.motion import render as motion
+
+    base = video_dir(v.id)
+    folder = base / "drama"
+
+    def on_media(p: float, stage: str) -> None:
+        _update(video_id, job_message=f"{stage}… {round(p * 100)}%", job_progress=0.36 + 0.3 * p)
+
+    ad = d.genre in drama.ADS
+    if ad:  # a before/after reveal needs time to be seen; the end card needs a beat after the last line
+        durations = [max(du, 4.2) if sh.before else du for sh, du in zip(d.shots, durations)]
+        durations[-1] += 1.2
+    _update(video_id, job_message="يجهّز الصور…", job_progress=0.36)
+    backgrounds, media_notes = await drama_media.make(d, folder, durations, v.animate, on_media)
+    notes.extend(media_notes)
+    words = [tts.load_words(c, sh.line, dur - 0.4) for c, sh, dur in zip(clips, d.shots, durations)]
+    story = motion.build_drama_story(d.shots, words, durations, get_settings().accent_color, backgrounds,
+                                     "" if ad else st["channel"].get("name", ""), d.genre,
+                                     {"brand": d.brand, "price": d.price, "cta": d.cta} if ad else None)
+    story_path = base / "story.json"
+    story_path.write_text(json.dumps(story, ensure_ascii=False), encoding="utf-8")
+    narration = base / "narration_timeline.wav"
+    soundtrack_path = base / "soundtrack.wav"
+    await asyncio.to_thread(motion.mix_audio, clips, durations, narration)
+    _update(video_id, job_message="يضيف الموسيقى…", job_progress=0.67)
+    mood = "cartoon" if d.genre == drama.CARTOON else "ad" if ad else "drama"
+    starts = [c["start"] for c in story["captions"][1:]] if ad else []  # an ad cuts on a whoosh
+    await asyncio.to_thread(soundtrack.mix, narration, story["duration"], starts, v.id, soundtrack_path, mood)
+    total = round(story["duration"] * motion.FPS)
+
+    def on_progress(p: float) -> None:
+        _update(video_id, job_message=f"يرسم الإطار {round(p * total)} من {total}…", job_progress=0.7 + 0.28 * p)
+
+    try:
+        await asyncio.to_thread(motion.run_cli, story_path, soundtrack_path, out, on_progress)
+    finally:
+        narration.unlink(missing_ok=True)
+        soundtrack_path.unlink(missing_ok=True)
+        shutil.rmtree(folder / "frames", ignore_errors=True)
+
+
+async def _render_race(video_id: str, v: Video, st: dict) -> None:
+    """Bar chart race: the data animated in Chromium, with music (no narration)."""
+    from app.motion import render as motion
+
+    r = race.parse(v.script)
+    if r.errors:
+        raise ValueError(" ".join(r.errors))
+    s = get_settings()
+    base = video_dir(v.id)
+    base.mkdir(parents=True, exist_ok=True)
+    fonts = {"bold": (s.fonts_dir / "ReadexPro-Bold.ttf").resolve().as_uri(),
+             "medium": (s.fonts_dir / "ReadexPro-Medium.ttf").resolve().as_uri()}
+    story = race.story(r, float(st["channel"].get("len") or 45), s.accent_color, fonts, st["channel"].get("name", ""))
+    story_path = base / "story.json"
+    story_path.write_text(json.dumps(story, ensure_ascii=False), encoding="utf-8")
+    silence, music = base / "silence.mp3", base / "soundtrack.wav"
+    _update(video_id, job_message="يجهّز الموسيقى…", job_progress=0.05)
+    await asyncio.to_thread(media_tools.silence, silence, story["duration"])
+    await asyncio.to_thread(soundtrack.mix, silence, story["duration"], [], v.id, music, "race", 1.0)
+    h = script_hash(v.script, st["channel"]["name"], "race")
+    out = base / f"video_{h}_{int(time.time())}.mp4"
+    for old in base.glob("video_*.mp4"):
+        old.unlink(missing_ok=True)
+    total = round(story["duration"] * motion.FPS)
+
+    def on_progress(p: float) -> None:
+        _update(video_id, job_message=f"يرسم الإطار {round(p * total)} من {total}…", job_progress=0.1 + 0.88 * p)
+
+    try:
+        await asyncio.to_thread(motion.run_cli, story_path, music, out, on_progress)
+    finally:
+        silence.unlink(missing_ok=True)
+        music.unlink(missing_ok=True)
+    dur = await asyncio.to_thread(media_tools.duration, out)
+    note = "تحقق من الأرقام ومصدرها قبل النشر." if "تجريبية" in r.source or not r.source else None
+    _update(video_id, video_path=rel(out), video_hash=h, video_duration=round(dur, 2), video_approved=False,
+            job_status="done", job_progress=1.0, job_message=note)
+
+
 async def _render(video_id: str) -> None:
     v, st = _load(video_id)
-    scenes = parse_script(v.script)
-    if not scenes:
-        raise ValueError("السكربت فاضي")
+    if v.mode == "race":
+        await _render_race(video_id, v, st)
+        return
+    scenes, _, parsed = _scenes(v)
     base = video_dir(v.id)
 
     _update(video_id, job_message="يولّد الصوت…", job_progress=0.02)
     clips, provider = await _ensure_voice(v, 0.02, 0.35)
     durations = await asyncio.to_thread(render.scene_durations, clips)
 
-    style = get_settings().video_style
-    h = script_hash(v.script, st["channel"]["name"], provider, style, v.kind, v.format)
+    style = "drama" if v.mode == "drama" else get_settings().video_style
+    h = script_hash(v.script, st["channel"]["name"], provider, style, v.kind, v.format,
+                    "animate" if v.animate else "")
     out = base / f"video_{h}_{int(time.time())}.mp4"  # new URL per render, so browsers never show a cached copy
     for old in base.glob("video_*.mp4"):
         old.unlink(missing_ok=True)
 
     notes = [n for n in [_voice_note(provider)] if n]
-    if style == "motion":
+    if style == "drama":
+        await _render_drama(video_id, v, st, parsed, clips, durations, out, notes)
+    elif style == "motion":
         try:
-            by = await _render_motion(video_id, v, st, scenes, clips, durations, out)
+            by = await _render_motion(video_id, v, st, scenes, clips, durations, out, notes)
             if by == "auto" and get_settings().ai_on:
                 notes.append("تعذّر تصميم المشاهد بـ Claude، فاستُعمل التصميم التلقائي.")
         except Exception as exc:  # noqa: BLE001 - any browser problem: fall back to the classic video

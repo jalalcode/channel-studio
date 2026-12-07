@@ -59,6 +59,66 @@
    المتحرك (`motion`: لوحة تخطيط تُصغَّر بـ `scale` داخل الإطار، ومواضع الشارة واللقطات والترجمة بالبكسل)،
    وتخطيط الفيديو الكلاسيكي (`classic`: نسب من الارتفاع). `formats.layout` يصل إلى القالب داخل `story.layout`
    فيضبط متغيرات CSS (`--w`, `--h`, `--lw`, `--lh`, `--ls`, `--chip-top`…)، والمتصفح يفتح بمقاس الصيغة.
+8. **اللقطات الحقيقية** (`app/services/broll.py`، عند وجود `PEXELS_API_KEY`): لكل مشهد عبارة بحث إنجليزية `broll`
+   (يكتبها Claude في الـ storyboard، وإلا `storyboard.guess_broll` من كلمات مفتاحية). يُبحث عن فيديو عمودي في Pexels
+   (`pick_video`/`pick_file`: غير مستعمل في نفس الفيديو، طوله يكفي، ارتفاعه الأقرب لـ 1920)، وإلا صورة.
+   التحميل مخزّن في `media/broll/` لكل الفيديوهات. يُقطَّع طول المشهد إلى JPEG بـ 15fps و720×1280 في
+   `media/videos/<id>/footage/` (يُحذف بعد الرسم)، ويُوضع في `captions[i].bg`.
+   في القالب طبقتا `<img>` (`#fa`/`#fb`) بالتناوب: تبديل الإطار حسب الزمن، تلاشٍ متقاطع 0.35ث بين المشاهد،
+   وتقريب/تحريك بطيء. `renderAt` يرجع Promise ينتظر `img.decode()` قبل اللقطة. `#footage` له `z-index: 0`
+   (سياق تكديس خاص) حتى تبقى الطبقتان خلف المشاهد.
+9. **الترجمة**: `groupWords` يقسم كلمات المشهد إلى عبارات (3 كلمات أو 17 حرفًا كحد أقصى، والفصل عند علامات الترقيم)،
+   وتُعرض عبارة واحدة كبيرة (104px بإطار أسود)، والكلمة المنطوقة بلون `--accent` والقادمة باهتة.
+10. **الصوت** (`app/services/soundtrack.py`): `mix` = الراوي + موسيقى (ملف من `assets/music` يُختار بثبات حسب id الفيديو،
+   وإلا حلقة مولّدة بـ `aevalsrc` في `media/sound/`) مع `sidechaincompress` تحت الصوت وتلاشٍ في البداية والنهاية،
+   + «ووش» (`anoisesrc` مفلتر) يبلغ ذروته عند بداية كل لقطة. كل ذلك بـ ffmpeg فقط، ثم يُمرَّر الناتج لـ `render_frames`.
+
+### نمط الإنتاج (`Video.mode`)
+عمود `mode` يختار طريقة الإنتاج: `motion` (موشن غرافيك، وهو وحده يستعمل `kind` و`format` ومحرر اللقطات)،
+و`drama` (دراما أو كرتون)، و`race` (سباق أعمدة). الدراما والسباق عموديان دائمًا (`format = "vertical"`)، وقصتهما
+تحمل `layout` الصيغة العمودية. نسخة قديمة من هذا الفرع كانت تخزن النمط في `kind`، و`db._add_missing_columns` ينقله إلى `mode`.
+
+### الدراما التاريخية (`Video.mode == "drama"`)
+- **السكربت** (`app/services/drama.py`): نص قابل للتعديل يُحلَّل بـ `parse` إلى `Drama(style, place, characters, shots)`.
+  `problems` يرجع ما يمنع التوليد (لا لقطات، متكلم بلا سطر «الشخصية»)، ويمنع `advance` من مرحلة السكربت.
+  `Drama.scenes()` يحوّل اللقطات إلى `Scene` فيعمل كود الصوت والتوقيت كما هو.
+- **الأصوات**: `cast_voices` يعطي كل شخصية صوتًا مختلفًا (edge-tts عربي وأصوات ElevenLabs الجاهزة حسب «رجل كبير/شاب/امرأة/طفل»،
+  أو رقم صوت ElevenLabs مباشرة)، ويمرّرها `jobs._ensure_voice` إلى `tts.synthesize_scenes(..., voices)`.
+- **الصور والمقاطع** (`app/services/drama_media.py` + `app/services/fal.py`): صورة مرجعية لكل شخصية في الكادر (`FAL_IMAGE_MODEL`)،
+  ثم صورة لكل لقطة من صور شخصياتها (`FAL_EDIT_MODEL`، مراجع data URI)، ثم مع `Video.animate` فيديو لكل لقطة (`FAL_VIDEO_MODEL`).
+  طابور fal: POST ثم استطلاع `status_url` ثم `response_url`. اسم كل ملف فيه بصمة ما صنعه، فالتعديل يعيد ما تغيّر فقط، و`_prune` يحذف القديم.
+  بدون `FAL_KEY`: `fal.placeholder_image`. `estimate` يحسب الحد الأعلى للتكلفة ويظهر في `to_dict().drama.cost`.
+- **الرسم**: `motion.build_drama_story` (`mode: "drama"`)، وفي `motion.js` يخفي وضع الدراما المشاهد والشارة،
+  ويعرض الصورة/المقطع بملء الشاشة (`poseFootage`، تلاشٍ 0.2ث) وسطري الترجمة (`poseSubtitle`) والعلامة المائية.
+  المقطع الأقصر من اللقطة يثبت على آخر إطار (`broll.cut_frames(loop=False)`). الموسيقى `soundtrack.mix(mood="drama")` بلا «ووش».
+- **أسلوب الكرتون** (`Video.genre == "cartoon"`، وسطر «النوع: كرتون» في السكربت هو المرجع عند الرسم): أسلوب صور افتراضي
+  `CARTOON_STYLE` وبرومتات بلا «realistic»، و«اللهجة:» تختار أصوات edge من `DIALECTS` (والراوي أيضًا)، و`PITCH` يرفع نبرة
+  الحيوانات الصغيرة ويفرّق بين شخصيتين على نفس الصوت (`edge_pitch` → `edge_tts.Communicate(pitch=)`). القالب يضع
+  `body.cartoon` (ترجمة أعلى الشاشة، بلا علامة مائية)، والموسيقى `mood="cartoon"`. `ai.drama_script(genre=, dialect=)`.
+- **أسلوب الإعلان** (`Video.genre == "ad"`، و«النوع: إعلان»): المنتج «شخصية» بوصف ثابت، فيمر بنفس مسار المراجع
+  (`portrait_prompt` يطلب صورة منتج مرجعية، و`shot_prompt` يطلب الحفاظ على ألوانه ونقوشه). مفاتيح جديدة في `parse`:
+  «الراوي:» (نوع صوت الراوي في `cast_voices`)، و«العلامة:/السعر:/الطلب:» → `Drama.brand/price/cta`، وحقل اللقطة
+  «نص:» → `Shot.text`. `build_drama_story(end_card=)` يحملها، و`motion.js` (`poseAd`) يرسم `#adtitle` (حدود داكنة
+  و`::after` بتدرج ذهبي من `data-text`) و`#endcard` على آخر لقطة (`body.ending` يخفي الترجمة). الموسيقى `mood="ad"`
+  مع «ووش» عند بدايات اللقطات. `ai.drama_script(genre="ad")` يستعمل `AD_BRIEF`، و`texts.ad_template` مثال القفطان.
+- **قبل وبعد** (`Video.genre == "beforeafter"`، «النوع: قبل وبعد»؛ `drama.ADS` يجمعه مع الإعلان): حقل اللقطة «قبل:» →
+  `Shot.before`. `drama_media.make` يرسم `before_NN` بـ `before_prompt`، ثم `shot_NN` بـ `after_prompt` وصورة «قبل»
+  مرجعًا (نفس الكادر)، ولا يحرّك هذه اللقطات؛ الخلفية `{"kind": "image", "src": بعد, "before": قبل}`. `jobs._render_drama`
+  يمدّ لقطة المقارنة إلى 4.2ث على الأقل وآخر لقطة 1.2ث للبطاقة. في `motion.js`، `poseReveal` يضع صورة «قبل» في `#reveal`
+  بنفس تحويل الطبقة (التقريب البطيء) ويقصّها بـ `clip-path` حسب موضع الفاصل `#rvline` (ثبات، نصف، ثبات، الباقي)،
+  و`poseFootage` يُدخل لقطة المقارنة على صورة «قبل» حتى لا تظهر «بعد» قبل أوانها.
+- **قاعدة البيانات**: أعمدة `mode` و`animate` و`genre` جديدة؛ `db._add_missing_columns` يضيفها لقاعدة موجودة (لأن `create_all` لا يعدّل الجداول).
+  تغيير `animate` يلغي الفيديو فقط (الصوت يبقى).
+
+### سباق الأعمدة (`Video.mode == "race"`)
+- **البيانات** (`app/services/race.py`): `parse` يقرأ أسطر الإعداد (في أي مكان) ثم جدول CSV/TSV/«;»، عريض أو طويل
+  (يُحوَّل)، مع أرقام عربية وفواصل آلاف، و`_fill` يكمل الفجوات. `errors` يمنع `advance` من مرحلة السكربت.
+- **الأعلام**: `app/motion/flags/*.svg` (flag-icons، MIT) و`flags.json` (لون كل علم الغالب + أسماء الدول بالعربية
+  والإنجليزية والفرنسية من CLDR + أسماء شائعة). يُعاد بناؤها بـ `uv run --with babel python scripts/build_flags.py <node_modules/flag-icons>`.
+- **الرسم** (`app/motion/race.js`، `mode: "race"`): القيم خطية بين الفترات، والترتيب يُنعَّم بمتوسط الرتبة في آخر 0.3ث
+  (فالتجاوز ينزلق) وكذلك حد المحور. الألوان الداكنة جدًا تُفتّح. `race.story` يحدد المدة (`INTRO` + فترات + `OUTRO`).
+- **بلا صوت**: مرحلة الصوت تُتجاوز (`advance` لا يطلب صوتًا، و`voice` يُرفض بـ `no_voice`)، و`jobs._render_race`
+  يصنع موسيقى بطول الفيديو (`soundtrack.mix(mood="race", volume=1.0)` على صمت).
 
 ## خريطة العمل
 
@@ -109,6 +169,12 @@ npm run build                          # dist/ ، يقدّمه الـ backend ت
 | `VIDEO_STYLE` | `motion` (الافتراضي) أو `classic` |
 | `ACCENT_COLOR` | فارغ (الافتراضي): كل نوع فيديو بلونه. أو لون ثابت مثل `#E8744F` لكل الفيديوهات |
 | `CHROMIUM_PATH` | اختياري: متصفح Chromium بدل متصفح Playwright (مثلًا إن اختلف إصداره) |
+| `PEXELS_API_KEY` | يفعّل لقطات الفيديو الحقيقية خلف المشاهد. `BROLL=false` يوقفها مع وجود المفتاح |
+| `FAL_KEY` | يفعّل صور الدراما وتحريكها عبر fal.ai. بدونه صور مؤقتة |
+| `FAL_IMAGE_MODEL`, `FAL_EDIT_MODEL`, `FAL_VIDEO_MODEL` | نماذج fal.ai (افتراضيًا nano-banana و nano-banana/edit و Kling 2.1 standard) |
+| `FAL_PARALLEL`, `FAL_IMAGE_COST`, `FAL_VIDEO_COST` | عدد الطلبات المتوازية، وأسعار التقدير المعروض |
+| `MUSIC`, `MUSIC_VOLUME` | `auto` (ملفات `assets/music` وإلا موسيقى مولّدة) أو `off`؛ العلوّ قبل الخفض تحت الصوت (0.35) |
+| `SFX`, `SFX_VOLUME` | مؤثر «ووش» عند تبدل اللقطات |
 | `DATABASE_URL`, `MEDIA_DIR`, `CORS_ORIGINS` | قاعدة البيانات ومجلد الملفات المولّدة وCORS |
 
 ## مرجع الدوال والخدمات
@@ -123,6 +189,13 @@ npm run build                          # dist/ ، يقدّمه الـ backend ت
 | `app/services/tts.py` | `words_from_alignment`, `estimate_words`, `load_words` | توقيت الكلمات لكل مقطع | توقيت الحروف / نص ومدة | `[{w,s,e}]` |
 | `app/services/storyboard.py` | `design`, `automatic`, `sanitize_scene` | لقطات كل مشهد (Claude أو تلقائي) | مشاهد | `[{section, beats}]` |
 | `app/services/shots.py` | `design`, `save_manual`, `timing`, `preview_story` | تخزين التصميم وتعديله يدويًا ومعاينته | فيديو، لقطات | لقطات، story |
+| `app/services/race.py` | `parse`, `story`, `seconds_per_period`, `flag_for` | بيانات سباق الأعمدة | نص | `Race` / story |
+| `app/motion/race.js` | `Race.setup`, `Race.pose` | رسم السباق داخل المتصفح | story، الزمن t | DOM |
+| `app/services/drama.py` | `parse`, `problems`, `cast_voices`, `shot_prompt` | صيغة سكربت الدراما والأصوات والبرومتات | نص | `Drama` |
+| `app/services/drama_media.py` | `make`, `estimate` | صور الشخصيات واللقطات ومقاطعها مع الحفظ | Drama، مدد، animate | خلفيات للقالب |
+| `app/services/fal.py` | `run`, `image`, `video`, `placeholder_image` | عميل طابور fal.ai | برومت، مراجع | ملف |
+| `app/services/broll.py` | `prepare`, `find`, `pick_video`, `cut_frames` | لقطات Pexels لكل مشهد | عبارات بحث، مدد | `[{kind, dir/src, ...} أو None]` |
+| `app/services/soundtrack.py` | `mix`, `pick_music`, `sfx_track` | موسيقى مخفوضة تحت الصوت + مؤثرات | الراوي، المدة، بدايات اللقطات | WAV |
 | `app/motion/render.py` | `build_story`, `mix_audio`, `render_frames`, `run_cli`, `available` | رسم الفيديو المتحرك | لقطات، كلمات، مدد | MP4 |
 | `app/motion/motion.js` | `setup`, `renderAt` | القالب المتحرك داخل المتصفح | story، الزمن t | DOM |
 | `app/services/frames.py` | `draw_scene` | رسم صورة 1080×1920 للمشهد | نص الشاشة والتعليق | PNG |

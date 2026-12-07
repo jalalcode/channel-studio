@@ -5,6 +5,8 @@ class VideoCreate(BaseModel):
     title: str = Field(min_length=1, max_length=200)
     kind: str | None = None
     format: str | None = None
+    mode: str = Field(default="motion", pattern=r"^(motion|drama|race)$")
+    genre: str = Field(default="history", pattern=r"^(history|cartoon|ad|beforeafter)$")
 
 
 class VideoUpdate(BaseModel):
@@ -15,6 +17,7 @@ class VideoUpdate(BaseModel):
     date: str | None = None
     kind: str | None = None
     format: str | None = None
+    animate: bool | None = None
 
 
 class ScheduleIn(BaseModel):

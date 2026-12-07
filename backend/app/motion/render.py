@@ -21,17 +21,18 @@ MIN_SHOT = 1.1  # seconds: shorter beats are merged into the previous one
 
 
 def build_story(designs: list[dict], words: list[list[dict]], durations: list[float], theme: dict | str,
-                fmt: str | None = None) -> dict:
-    """Timeline with absolute times: one caption block per scene, one shot per beat.
+                fmt: str | None = None, backgrounds: list[dict | None] | None = None) -> dict:
+    """Timeline with absolute times: one caption block per scene (with its footage), one shot per beat.
 
     A beat starts at its spoken word (from the voice timings); beats closer than MIN_SHOT
     are merged into the previous one so nothing flashes by unread.
     """
     s = get_settings()
     captions, shots, t = [], [], 0.0
-    for design, ws, d in zip(designs, words, durations):
+    bgs = backgrounds or [None] * len(designs)
+    for design, ws, d, bg in zip(designs, words, durations, bgs):
         abs_words = [{"w": w["w"], "s": round(t + w["s"], 3), "e": round(t + w["e"], 3)} for w in ws]
-        captions.append({"start": round(t, 3), "end": round(t + d, 3), "words": abs_words})
+        captions.append({"start": round(t, 3), "end": round(t + d, 3), "words": abs_words, "bg": bg})
         starts = []
         for j, b in enumerate(design["beats"]):
             at = t if not starts else (abs_words[b["word"]]["s"] if b["word"] < len(abs_words) else None)
@@ -58,6 +59,39 @@ def build_story(designs: list[dict], words: list[list[dict]], durations: list[fl
                   if k == "sparkles" or any(sh["design"].get("icon") == k for sh in shots)},
         "captions": captions,
         "shots": shots,
+    }
+
+
+def build_drama_story(shots: list, words: list[list[dict]], durations: list[float], accent: str,
+                      backgrounds: list[dict | None], watermark: str = "", genre: str = "history",
+                      end_card: dict | None = None) -> dict:
+    """Timeline for a drama: one picture/clip per shot with its subtitle (Arabic, English above).
+    genre "ad": each shot may carry a big headline (shot.text), and `end_card` {brand, price, cta}
+    closes the last shot."""
+    s = get_settings()
+    captions, t = [], 0.0
+    for sh, ws, d, bg in zip(shots, words, durations, backgrounds):
+        abs_words = [{"w": w["w"], "s": round(t + w["s"], 3), "e": round(t + w["e"], 3)} for w in ws]
+        captions.append({"start": round(t, 3), "end": round(t + d, 3), "words": abs_words, "bg": bg,
+                         "line": sh.line, "line_en": sh.line_en, "speaker": sh.speaker, "camera": sh.camera,
+                         "text": getattr(sh, "text", "")})
+        t += d
+    return {
+        "mode": "drama",
+        "genre": genre,
+        "accent": accent,
+        "theme": {"accent": accent},
+        "layout": formats.layout("vertical"),  # drama pictures are made 9:16
+        "duration": round(t, 3),
+        "watermark": watermark,
+        "end_card": {k: v for k, v in (end_card or {}).items() if v},
+        "fonts": {
+            "bold": (s.fonts_dir / "ReadexPro-Bold.ttf").resolve().as_uri(),
+            "medium": (s.fonts_dir / "ReadexPro-Medium.ttf").resolve().as_uri(),
+        },
+        "icons": {},
+        "captions": captions,
+        "shots": [],
     }
 
 
