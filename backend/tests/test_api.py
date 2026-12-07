@@ -100,3 +100,19 @@ def test_voice_signature_follows_voice_settings(monkeypatch):
     assert tts.voice_signature() == before  # same settings: the narration is reused
     monkeypatch.setattr(get_settings(), "elevenlabs_voice_id", "another-voice")
     assert tts.voice_signature() != before  # new voice: the narration is redone
+
+
+def test_fonts_draw_arabic_without_raqm():
+    """Windows Pillow has no raqm: the reshaped text must not come out as boxes."""
+    from PIL import ImageFont
+
+    from app.core.config import get_settings
+    from app.services import frames
+
+    for weight in ("Bold", "Medium"):
+        f = ImageFont.truetype(str(get_settings().fonts_dir / f"ReadexPro-{weight}.ttf"), 60,
+                               layout_engine=ImageFont.Layout.BASIC)
+        missing = bytes(f.getmask("￿"))
+        reshaped = frames._reshaper().reshape("الذكاء الاصطناعي لا يتوقف")
+        for ch in set(reshaped) - {" "}:
+            assert bytes(f.getmask(ch)) != missing, f"{weight}: no glyph for U+{ord(ch):04X}"
