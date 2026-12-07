@@ -1,0 +1,63 @@
+@import "tailwindcss";
+@import "@fontsource/readex-pro/500.css";
+@import "@fontsource/readex-pro/700.css";
+@import "@fontsource/ibm-plex-sans-arabic/400.css";
+@import "@fontsource/ibm-plex-sans-arabic/600.css";
+@import "@fontsource/ibm-plex-mono/400.css";
+
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#f7f2ed, #14100e);
+  --panel: light-dark(#fff, #1d1714);
+  --line: light-dark(#e4d9cf, #342a23);
+  --ink: light-dark(#1d1612, #f3ece6);
+  --mute: light-dark(#6c6058, #a99a8e);
+  --ember: light-dark(#c9431a, #ff6a3d);
+  --amber: light-dark(#9a6a00, #ffc21a);
+  --teal: light-dark(#0c7f65, #2ee6b6);
+  --violet: light-dark(#6146cf, #a78bfa);
+}
+
+@theme {
+  --color-bg: var(--bg);
+  --color-panel: var(--panel);
+  --color-line: var(--line);
+  --color-ink: var(--ink);
+  --color-mute: var(--mute);
+  --color-ember: var(--ember);
+  --color-amber: var(--amber);
+  --color-teal: var(--teal);
+  --color-violet: var(--violet);
+  --color-rail: #17110e;
+  --font-sans: "IBM Plex Sans Arabic", Tahoma, sans-serif;
+  --font-display: "Readex Pro", "IBM Plex Sans Arabic", sans-serif;
+  --font-mono: "IBM Plex Mono", "IBM Plex Sans Arabic", monospace;
+}
+
+@layer base {
+  html, body { margin: 0; }
+  body { @apply bg-bg text-ink font-sans; font-size: 16px; line-height: 1.6; overflow-x: clip; }
+  h1, h2, h3 { @apply font-display; line-height: 1.15; text-wrap: balance; }
+  :focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
+  input[type="checkbox"], input[type="range"] { accent-color: var(--ember); }
+  input:not([type="checkbox"]):not([type="range"]), select, textarea {
+    @apply w-full rounded-[10px] border border-line bg-panel px-3 py-2.5 text-base text-ink;
+  }
+  textarea { resize: vertical; line-height: 1.7; }
+  label { @apply mb-1.5 block text-sm font-semibold; }
+}
+
+@layer components {
+  .btn {
+    @apply inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-[10px] border border-line bg-panel px-3.5 py-2 font-semibold text-ink transition-colors hover:border-mute disabled:cursor-not-allowed disabled:opacity-45;
+  }
+  .btn-pri { @apply border-ember bg-ember text-white hover:border-ember; }
+  .btn-ai { @apply border-violet text-violet; }
+  .card { @apply rounded-2xl border border-line bg-panel p-[18px]; }
+  .pill { @apply inline-block rounded-full border border-current px-2.5 text-[13px] font-semibold whitespace-nowrap; }
+  .note { @apply text-sm text-mute; }
+  .md-block {
+    @apply m-0 max-h-[560px] overflow-auto rounded-[14px] border border-[#3a2c22] bg-[#1a1411] p-4 font-mono text-sm text-[#f0e6dc];
+    line-height: 1.75; white-space: pre-wrap; overflow-wrap: anywhere; unicode-bidi: plaintext; text-align: start;
+  }
+}

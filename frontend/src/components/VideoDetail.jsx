@@ -1,0 +1,85 @@
+import { useState } from 'react'
+import { Trash2, Lock } from 'lucide-react'
+import { useQueryClient } from '@tanstack/react-query'
+import { useVideoAction } from '../hooks/useApi'
+import { useDebouncedField } from '../hooks/useDebouncedField'
+import { api } from '../api/client'
+import { STAGE_COLOR, STAGE_NAMES } from '../lib/stages'
+import { useUi } from '../store/ui'
+import StageAction from './StageAction'
+
+export default function VideoDetail({ video: v, videos }) {
+  const act = useVideoAction()
+  const qc = useQueryClient()
+  const { select, showToast } = useUi()
+  const patch = (body) => act.mutate({ id: v.id, method: 'PATCH', body })
+  const [title, setTitle] = useDebouncedField(v.title, (t) => t.trim() && patch({ title: t }))
+  const [script, setScript] = useDebouncedField(v.script, (s) => patch({ script: s }), 900)
+  const [unlocked, setUnlocked] = useState(false)
+  const hasMedia = !!(v.audio_url || v.video_url)
+  const locked = v.stage >= 3 && !unlocked
+  const running = v.job.status === 'running'
+
+  const remove = () => {
+    const i = videos.findIndex((x) => x.id === v.id)
+    act.mutate(
+      { id: v.id, method: 'DELETE', toast: false },
+      {
+        onSuccess: () => {
+          const rest = videos.filter((x) => x.id !== v.id)
+          select(rest[Math.min(i, rest.length - 1)]?.id ?? null)
+          showToast(`حُذف «${v.title.slice(0, 30)}»`, async () => {
+            await api(`/api/videos/${v.id}/restore`, { method: 'POST' })
+            await qc.invalidateQueries({ queryKey: ['videos'] })
+            select(v.id)
+          })
+        },
+      },
+    )
+  }
+
+  return (
+    <div className="card" id="detail">
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
+        <span className={`pill ${STAGE_COLOR[v.stage]}`}>{STAGE_NAMES[v.stage]}</span>
+        <button className="btn" onClick={remove} disabled={running}>
+          <Trash2 className="size-4" /> احذف
+        </button>
+      </div>
+      <label htmlFor="d-title" className="mt-3">العنوان</label>
+      <input
+        id="d-title"
+        value={title}
+        onChange={(e) => setTitle(e.target.value)}
+        className="rounded-none border-0 border-b bg-transparent px-0 py-1 font-display text-[22px] font-bold"
+      />
+
+      <StageAction key={v.id} video={v} />
+
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <label htmlFor="d-script" className="mb-1.5">السكربت</label>
+        {locked && (
+          <button
+            className="btn min-h-9 text-sm"
+            disabled={running}
+            onClick={() => {
+              if (!hasMedia || window.confirm('تعديل السكربت يلغي الصوت والفيديو المولّدين ويرجع الفيديو لمرحلة الصوت. تكمل؟')) setUnlocked(true)
+            }}
+          >
+            <Lock className="size-3.5" /> عدّل السكربت
+          </button>
+        )}
+      </div>
+      <textarea
+        id="d-script"
+        rows={9}
+        readOnly={locked}
+        value={script}
+        onChange={(e) => setScript(e.target.value)}
+        placeholder="مشهد 1 (0-2ث): الخطاف… | على الشاشة: كلمة"
+        className={locked ? 'opacity-80' : ''}
+      />
+      <p className="note mt-1">سطر لكل مشهد: «مشهد N (من-إلىث): النص المنطوق | على الشاشة: كلمة مفتاحية».</p>
+    </div>
+  )
+}

@@ -1,0 +1,41 @@
+"""Settings read from backend/.env (see .env.example)."""
+from functools import lru_cache
+from pathlib import Path
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+BASE_DIR = Path(__file__).resolve().parents[2]
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=BASE_DIR / ".env", extra="ignore")
+
+    database_url: str = f"sqlite:///{BASE_DIR / 'studio.db'}"
+    media_dir: Path = BASE_DIR / "media"
+    fonts_dir: Path = BASE_DIR / "assets" / "fonts"
+    cors_origins: list[str] = ["http://localhost:5173", "http://127.0.0.1:5173"]
+
+    # Claude (ideas + scripts). Leave the key empty to hide the AI buttons,
+    # or set AI_ENABLED=true when signed in with `ant auth login`.
+    anthropic_api_key: str = ""
+    ai_enabled: bool | None = None
+    claude_model: str = "claude-opus-5-5"
+
+    # Voice: auto = ElevenLabs if a key is set, else edge-tts, else silence.
+    tts_provider: str = "auto"  # auto | elevenlabs | edge | silent
+    elevenlabs_api_key: str = ""
+    elevenlabs_voice_id: str = "21m00Tcm4TlvDq8ikWAM"
+    elevenlabs_model: str = "eleven_multilingual_v2"
+    edge_voice: str = "ar-SA-HamedNeural"
+
+    ffmpeg_bin: str = "ffmpeg"
+    ffprobe_bin: str = "ffprobe"
+
+    @property
+    def ai_on(self) -> bool:
+        return self.ai_enabled if self.ai_enabled is not None else bool(self.anthropic_api_key)
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
