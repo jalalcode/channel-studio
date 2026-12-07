@@ -36,6 +36,19 @@
    و`render_frames` يقسّم الإطارات على عدة متصفحات بالتوازي (نصف الأنوية، حتى 4)، كل واحد يمرر لقطات JPEG
    إلى ffmpeg خاص به، ثم تُدمج الأجزاء مع الصوت. يعمل في عملية فرعية (`python -m app.motion.cli`)
    لأن Playwright لا يعمل داخل حلقة uvicorn على ويندوز. إن فشل المتصفح يرجع `jobs._render` للفيديو الكلاسيكي مع رسالة.
+5. **اللقطات الحقيقية** (`app/services/broll.py`، عند وجود `PEXELS_API_KEY`): لكل مشهد عبارة بحث إنجليزية `broll`
+   (يكتبها Claude في الـ storyboard، وإلا `storyboard.guess_broll` من كلمات مفتاحية). يُبحث عن فيديو عمودي في Pexels
+   (`pick_video`/`pick_file`: غير مستعمل في نفس الفيديو، طوله يكفي، ارتفاعه الأقرب لـ 1920)، وإلا صورة.
+   التحميل مخزّن في `media/broll/` لكل الفيديوهات. يُقطَّع طول المشهد إلى JPEG بـ 15fps و720×1280 في
+   `media/videos/<id>/footage/` (يُحذف بعد الرسم)، ويُوضع في `captions[i].bg`.
+   في القالب طبقتا `<img>` (`#fa`/`#fb`) بالتناوب: تبديل الإطار حسب الزمن، تلاشٍ متقاطع 0.35ث بين المشاهد،
+   وتقريب/تحريك بطيء. `renderAt` يرجع Promise ينتظر `img.decode()` قبل اللقطة. `#footage` له `z-index: 0`
+   (سياق تكديس خاص) حتى تبقى الطبقتان خلف المشاهد.
+6. **الترجمة**: `groupWords` يقسم كلمات المشهد إلى عبارات (3 كلمات أو 17 حرفًا كحد أقصى، والفصل عند علامات الترقيم)،
+   وتُعرض عبارة واحدة كبيرة (104px بإطار أسود)، والكلمة المنطوقة بلون `--accent` والقادمة باهتة.
+7. **الصوت** (`app/services/soundtrack.py`): `mix` = الراوي + موسيقى (ملف من `assets/music` يُختار بثبات حسب id الفيديو،
+   وإلا حلقة مولّدة بـ `aevalsrc` في `media/sound/`) مع `sidechaincompress` تحت الصوت وتلاشٍ في البداية والنهاية،
+   + «ووش» (`anoisesrc` مفلتر) يبلغ ذروته عند بداية كل لقطة. كل ذلك بـ ffmpeg فقط، ثم يُمرَّر الناتج لـ `render_frames`.
 
 ## خريطة العمل
 
@@ -86,6 +99,9 @@ npm run build                          # dist/ ، يقدّمه الـ backend ت
 | `VIDEO_STYLE` | `motion` (الافتراضي) أو `classic` |
 | `ACCENT_COLOR` | لون الفيديو المتحرك، الافتراضي `#E8744F` |
 | `CHROMIUM_PATH` | اختياري: متصفح Chromium بدل متصفح Playwright (مثلًا إن اختلف إصداره) |
+| `PEXELS_API_KEY` | يفعّل لقطات الفيديو الحقيقية خلف المشاهد. `BROLL=false` يوقفها مع وجود المفتاح |
+| `MUSIC`, `MUSIC_VOLUME` | `auto` (ملفات `assets/music` وإلا موسيقى مولّدة) أو `off`؛ العلوّ قبل الخفض تحت الصوت (0.35) |
+| `SFX`, `SFX_VOLUME` | مؤثر «ووش» عند تبدل اللقطات |
 | `DATABASE_URL`, `MEDIA_DIR`, `CORS_ORIGINS` | قاعدة البيانات ومجلد الملفات المولّدة وCORS |
 
 ## مرجع الدوال والخدمات
@@ -99,6 +115,8 @@ npm run build                          # dist/ ، يقدّمه الـ backend ت
 | `app/services/tts.py` | `synthesize_scenes` | صوت لكل مشهد مع سلسلة بدائل | مشاهد، مجلد | مسارات mp3، المزوّد المستعمل |
 | `app/services/tts.py` | `words_from_alignment`, `estimate_words`, `load_words` | توقيت الكلمات لكل مقطع | توقيت الحروف / نص ومدة | `[{w,s,e}]` |
 | `app/services/storyboard.py` | `design`, `automatic`, `sanitize_scene` | لقطات كل مشهد (Claude أو تلقائي) | مشاهد | `[{section, beats}]` |
+| `app/services/broll.py` | `prepare`, `find`, `pick_video`, `cut_frames` | لقطات Pexels لكل مشهد | عبارات بحث، مدد | `[{kind, dir/src, ...} أو None]` |
+| `app/services/soundtrack.py` | `mix`, `pick_music`, `sfx_track` | موسيقى مخفوضة تحت الصوت + مؤثرات | الراوي، المدة، بدايات اللقطات | WAV |
 | `app/motion/render.py` | `build_story`, `mix_audio`, `render_frames`, `run_cli`, `available` | رسم الفيديو المتحرك | لقطات، كلمات، مدد | MP4 |
 | `app/motion/motion.js` | `setup`, `renderAt` | القالب المتحرك داخل المتصفح | story، الزمن t | DOM |
 | `app/services/frames.py` | `draw_scene` | رسم صورة 1080×1920 للمشهد | نص الشاشة والتعليق | PNG |

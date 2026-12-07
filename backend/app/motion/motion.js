@@ -229,29 +229,109 @@ const POSE = {
 }
 
 // ---------- caption ----------
-const GROUP = 4
+// Words are grouped into short phrases (at most MAX_WORDS words / MAX_CHARS letters, split at
+// punctuation) shown one phrase at a time; the spoken word is coloured, upcoming ones dimmed.
+const MAX_WORDS = 3
+const MAX_CHARS = 17
+const PUNCT = /[،,.؟?!:؛]$/
+function groupWords(words) {
+  const groups = []
+  let cur = []
+  let chars = 0
+  words.forEach((w, i) => {
+    const len = [...w.w].length
+    if (cur.length && (cur.length >= MAX_WORDS || chars + len > MAX_CHARS)) { groups.push(cur); cur = []; chars = 0 }
+    cur.push(i)
+    chars += len + 1
+    if (PUNCT.test(w.w)) { groups.push(cur); cur = []; chars = 0 }
+  })
+  if (cur.length) groups.push(cur)
+  return groups
+}
 function poseCaption(t) {
   const cap = $('#caption')
   const caps = story.captions
-  const sc = caps.find((s) => t >= s.start && t < s.end) || caps[caps.length - 1]
+  const found = caps.findIndex((s) => t >= s.start && t < s.end)
+  const sc = found < 0 ? caps[caps.length - 1] : caps[found]
   const words = sc.words
   if (!words.length) { cap.style.opacity = 0; return }
   let i = words.findIndex((w) => t < w.e)
   if (i < 0) i = words.length - 1
   if (t < words[0].s) i = 0
-  const g = Math.floor(i / GROUP)
+  const g = sc.groups.findIndex((grp) => grp.includes(i))
+  const grp = sc.groups[g]
   const key = `${caps.indexOf(sc)}:${g}`
   if (cap.dataset.key !== key) {
     cap.dataset.key = key
-    cap.innerHTML = words.slice(g * GROUP, g * GROUP + GROUP).map((w) => `<span class="w">${esc(w.w)}</span>`).join('')
+    cap.innerHTML = grp.map((k) => `<span class="w">${esc(words[k].w.replace(PUNCT, ''))}</span>`).join('')
   }
-  const spans = cap.querySelectorAll('.w')
-  spans.forEach((s, k) => s.classList.toggle('on', g * GROUP + k === i && t >= words[0].s))
-  const groupStart = words[g * GROUP].s
-  const k = pop(t, Math.max(sc.start, groupStart - 0.05), 0.3)
-  const tilt = (g % 2 ? 1.6 : -1.6)
-  cap.style.transform = `translateX(-50%) rotate(${tilt}deg) scale(${lerp(0.85, 1, k)})`
-  cap.style.opacity = clamp(k * 2) * (1 - prog(t, sc.end - 0.12, 0.12))
+  const started = t >= words[0].s
+  cap.querySelectorAll('.w').forEach((span, n) => {
+    const k = grp[n]
+    span.classList.toggle('on', k === i && started)
+    span.classList.toggle('next', k > i || !started)
+    const p = pop(t, words[k].s - 0.04, 0.28)
+    const s = k === i && started ? lerp(0.8, 1.08, p) : (k < i ? 1 : 0.94)
+    span.style.transform = `scale(${s}) translateY(${k === i && started ? lerp(18, 0, clamp(p)) : 0}px)`
+  })
+  const groupStart = words[grp[0]].s
+  const k = pop(t, Math.max(sc.start, groupStart - 0.06), 0.3)
+  cap.style.transform = `translateX(-50%) scale(${lerp(0.7, 1, k)})`
+  cap.style.opacity = clamp(k * 2) * (1 - prog(t, sc.end - 0.1, 0.1))
+}
+
+// ---------- footage ----------
+// Scene i shows on layer i % 2; the next scene fades in over the last XFADE seconds,
+// and every clip slowly zooms (in on even scenes, out on odd ones) for a moving camera.
+const XFADE = 0.35
+const layers = () => [$('#fa'), $('#fb')]
+function frameSrc(bg, lt) {
+  if (bg.kind === 'image') return bg.src
+  const n = Math.min(bg.count, Math.max(1, Math.floor(lt * bg.fps) + 1))
+  return `${bg.dir}${String(n).padStart(5, '0')}.jpg`
+}
+function setLayer(img, bg, lt, d, i, opacity, z) {
+  const src = frameSrc(bg, lt)
+  const p = clamp(lt / Math.max(0.1, d))
+  const zoom = i % 2 ? lerp(1.16, 1.04, p) : lerp(1.04, 1.16, p)
+  const pan = (i % 3 - 1) * 24 * p
+  img.style.transform = `scale(${zoom}) translateX(${pan}px)`
+  img.style.opacity = opacity
+  img.style.zIndex = z
+  if (img.dataset.src !== src) {
+    img.dataset.src = src
+    img.src = src
+    return img.decode().catch(() => null)
+  }
+  return null
+}
+function poseFootage(t) {
+  const caps = story.captions
+  let i = caps.findIndex((s) => t < s.end)
+  if (i < 0) i = caps.length - 1
+  const [a, b] = layers()
+  const pending = []
+  const cur = caps[i]
+  const next = caps[i + 1]
+  const used = new Set()
+  if (cur.bg) {
+    const img = i % 2 ? b : a
+    pending.push(setLayer(img, cur.bg, t - cur.start, cur.end - cur.start, i, 1, 1))
+    used.add(img)
+  }
+  if (next && next.bg && t > cur.end - XFADE) {
+    const img = (i + 1) % 2 ? b : a
+    const p = easeInOut(prog(t, cur.end - XFADE, XFADE))
+    pending.push(setLayer(img, next.bg, 0, next.end - next.start, i + 1, p, 2))
+    used.add(img)
+  }
+  for (const img of [a, b]) if (!used.has(img)) img.style.opacity = 0
+  // the shade follows whether this moment has footage, so scenes without it keep the plain look
+  const has = (s) => (s && s.bg ? 1 : 0)
+  const shade = next && t > cur.end - XFADE ? lerp(has(cur), has(next), easeInOut(prog(t, cur.end - XFADE, XFADE))) : has(cur)
+  $('#shade').style.opacity = shade
+  $('#footage').style.opacity = 1
+  return pending.filter(Boolean)
 }
 
 // ---------- chip ----------
@@ -274,6 +354,8 @@ window.setup = function (s) {
     @font-face{font-family:"Readex";font-weight:500;src:url("${s.fonts.medium}")}`
   document.head.appendChild(el('style', '', css))
   const stage = $('#stage')
+  s.captions.forEach((c) => { c.groups = groupWords(c.words) })
+  if (s.captions.some((c) => c.bg)) document.body.classList.add('has-footage')
   // a section keeps its number and start time across consecutive scenes
   let no = 0
   let prev = null
@@ -319,5 +401,7 @@ window.renderAt = function (t) {
   })
   poseChip(t, idx)
   poseCaption(t)
-  return true
+  const pending = poseFootage(t)
+  // wait for new footage frames to decode, so the screenshot never catches an empty layer
+  return pending.length ? Promise.all(pending).then(() => true) : true
 }

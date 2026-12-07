@@ -11,7 +11,7 @@ from sqlmodel import Session
 from app.core.config import get_settings
 from app.core.db import engine
 from app.models import Video
-from app.services import media_tools, render, storyboard, studio, texts, tts
+from app.services import broll, media_tools, render, soundtrack, storyboard, studio, texts, tts
 from app.services.script_parser import parse_script, script_hash
 
 log = logging.getLogger(__name__)
@@ -122,30 +122,52 @@ async def _design(v: Video, st: dict, scenes) -> tuple[list[dict], str]:
 
 
 async def _render_motion(video_id: str, v: Video, st: dict, scenes, clips: list[Path], durations: list[float],
-                         out: Path) -> str:
-    """Animated video. Returns how the scenes were designed ("claude" | "auto")."""
+                         out: Path, notes: list[str]) -> str:
+    """Animated video: footage + motion scenes + captions, over narration, music and effects.
+    Returns how the scenes were designed ("claude" | "auto"); adds user-facing notes to `notes`."""
     from app.motion import render as motion
 
     base = video_dir(v.id)
     _update(video_id, job_message="يصمم المشاهد…", job_progress=0.36)
     designs, by = await _design(v, st, scenes)
+
+    footage = base / "footage"
+    shutil.rmtree(footage, ignore_errors=True)
+    backgrounds = None
+    if broll.enabled():
+        _update(video_id, job_message="يجلب لقطات الفيديو…", job_progress=0.37)
+        queries = [d.get("broll") or storyboard.guess_broll(f"{sc.narration} {sc.onscreen}", i)
+                   for i, (d, sc) in enumerate(zip(designs, scenes))]
+        backgrounds, failed = await broll.prepare(
+            queries, durations, footage, lambda p: _update(video_id, job_progress=0.37 + 0.05 * p))
+        if failed == len(scenes):
+            notes.append("تعذّر جلب لقطات الفيديو من Pexels (تحقق من المفتاح والإنترنت)، فاستُعملت الخلفية الداكنة.")
+        elif failed:
+            notes.append(f"لم توجد لقطات فيديو لـ {failed} من {len(scenes)} مشاهد، فظهرت بالخلفية الداكنة.")
+
     words = [tts.load_words(c, sc.narration, d - 0.4) for c, sc, d in zip(clips, scenes, durations)]
-    story = motion.build_story(designs, words, durations, get_settings().accent_color)
+    story = motion.build_story(designs, words, durations, get_settings().accent_color, backgrounds)
     story_path = base / "story.json"
     story_path.write_text(json.dumps(story, ensure_ascii=False), encoding="utf-8")
     narration = base / "narration_timeline.wav"
+    soundtrack_path = base / "soundtrack.wav"
     await asyncio.to_thread(motion.mix_audio, clips, durations, narration)
+    _update(video_id, job_message="يضيف الموسيقى والمؤثرات…", job_progress=0.43)
+    shot_starts = [sh["start"] for sh in story["shots"][1:]]
+    await asyncio.to_thread(soundtrack.mix, narration, story["duration"], shot_starts, v.id, soundtrack_path)
 
     total = round(story["duration"] * motion.FPS)
 
     def on_progress(p: float) -> None:
-        _update(video_id, job_message=f"يرسم الإطار {round(p * total)} من {total}…", job_progress=0.4 + 0.58 * p)
+        _update(video_id, job_message=f"يرسم الإطار {round(p * total)} من {total}…", job_progress=0.45 + 0.53 * p)
 
-    _update(video_id, job_message="يفتح المتصفح للرسم…", job_progress=0.4)
+    _update(video_id, job_message="يفتح المتصفح للرسم…", job_progress=0.45)
     try:
-        await asyncio.to_thread(motion.run_cli, story_path, narration, out, on_progress)
+        await asyncio.to_thread(motion.run_cli, story_path, soundtrack_path, out, on_progress)
     finally:
         narration.unlink(missing_ok=True)
+        soundtrack_path.unlink(missing_ok=True)
+        shutil.rmtree(footage, ignore_errors=True)
     return by
 
 
@@ -191,7 +213,7 @@ async def _render(video_id: str) -> None:
     notes = [n for n in [_voice_note(provider)] if n]
     if style == "motion":
         try:
-            by = await _render_motion(video_id, v, st, scenes, clips, durations, out)
+            by = await _render_motion(video_id, v, st, scenes, clips, durations, out, notes)
             if by == "auto" and get_settings().ai_on:
                 notes.append("تعذّر تصميم المشاهد بـ Claude، فاستُعمل التصميم التلقائي.")
         except Exception as exc:  # noqa: BLE001 - any browser problem: fall back to the classic video

@@ -18,7 +18,7 @@ log = logging.getLogger(__name__)
 TYPES = ("title", "icon", "checklist", "comment", "window", "waveform", "notes", "stat")
 ICONS_FILE = Path(__file__).resolve().parent.parent / "motion" / "icons.json"
 MAX_BEATS = 8
-VERSION = "beats-1"  # part of the cache key: bump when the design format changes
+VERSION = "beats-2"  # part of the cache key: bump when the design format changes
 
 _BEAT = {
     "type": "object",
@@ -42,8 +42,9 @@ SCHEMA = {
             "type": "array",
             "items": {
                 "type": "object",
-                "properties": {"section": {"type": "string"}, "beats": {"type": "array", "items": _BEAT}},
-                "required": ["section", "beats"],
+                "properties": {"section": {"type": "string"}, "broll": {"type": "string"},
+                               "beats": {"type": "array", "items": _BEAT}},
+                "required": ["section", "broll", "beats"],
                 "additionalProperties": False,
             },
         }
@@ -63,6 +64,21 @@ _KEYWORDS = {
     "ملف": "file-text", "مونتاج": "scissors", "اجتماع": "users", "تقرير": "file-text", "كتابة": "pen-tool",
     "تابع": "bell", "اشترك": "bell", "أداة": "wand-sparkles", "أدوات": "wand-sparkles",
 }
+# Arabic keyword -> English stock-footage search, for the automatic design (Claude writes its own).
+_BROLL = {
+    "صوت": "microphone recording studio", "فيديو": "video editing", "صورة": "photographer camera",
+    "تصميم": "graphic designer", "كود": "programming code screen", "برمجة": "programmer laptop",
+    "ذكاء": "artificial intelligence technology", "روبوت": "robot", "هاتف": "smartphone hand",
+    "جوال": "smartphone hand", "مال": "money cash", "فلوس": "money cash", "ربح": "stock market growth",
+    "وقت": "clock time", "ساعة": "clock time", "سرعة": "fast city traffic", "بحث": "searching laptop",
+    "كتاب": "reading book", "تعلم": "student studying", "موسيقى": "music headphones", "أمان": "cyber security",
+    "رسالة": "texting phone", "بريد": "email laptop", "فكرة": "light bulb idea", "هدف": "target success",
+    "نجاح": "celebration success", "موقع": "website browsing", "إنترنت": "internet network", "مونتاج": "video editing",
+    "اجتماع": "business meeting", "كتابة": "writing notebook", "قناة": "youtube creator filming",
+    "يوتيوب": "youtube creator filming", "طعام": "cooking food", "سفر": "travel airplane", "صحة": "healthy lifestyle",
+    "رياضة": "workout gym", "قهوة": "coffee cup", "مدينة": "city aerial", "طبيعة": "nature landscape",
+}
+_FALLBACK_BROLL = ["abstract dark light", "city night aerial", "person using laptop", "technology abstract"]
 _NUMBER = re.compile(r"(\d+|[٠-٩]+)\s*(%|٪)?")
 _PUNCT = re.compile(r"[،,.؟?!:؛]$")
 
@@ -127,7 +143,13 @@ def sanitize_scene(raw: dict | None, scene: Scene) -> dict:
         last = w
     if not beats:
         beats = [{"word": 0, **sanitize(None, scene.onscreen)}]
-    return {"section": _s(raw.get("section"), 24), "beats": beats}
+    broll = re.sub(r"[^A-Za-z0-9 \-]", " ", _s(raw.get("broll"), 60))
+    return {"section": _s(raw.get("section"), 24), "broll": " ".join(broll.split()), "beats": beats}
+
+
+def guess_broll(text: str, index: int) -> str:
+    """English footage search for a scene without one: a keyword match, else a generic background."""
+    return next((v for kw, v in _BROLL.items() if kw in text), _FALLBACK_BROLL[index % len(_FALLBACK_BROLL)])
 
 
 def _phrases(narration: str, size: int = 4) -> list[tuple[int, str]]:
@@ -170,7 +192,8 @@ def automatic(scenes: list[Scene]) -> list[dict]:
                 raw = {"type": "title", "text": clean, "accent": max(parts, key=len) if len(parts) > 1 else ""}
             beats.append({"word": w, **raw})
             prev = raw["type"]
-        out.append(sanitize_scene({"section": sc.onscreen.split()[0] if sc.onscreen else "", "beats": beats}, sc))
+        out.append(sanitize_scene({"section": sc.onscreen.split()[0] if sc.onscreen else "",
+                                   "broll": guess_broll(f"{sc.narration} {sc.onscreen}", len(out)), "beats": beats}, sc))
     return out
 
 

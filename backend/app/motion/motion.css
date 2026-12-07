@@ -30,7 +30,7 @@ body { font-family: "Readex", sans-serif; color: var(--ink); -webkit-font-smooth
 
 #camera { position: absolute; inset: 0; perspective: 1600px; perspective-origin: 50% 40%; }
 #stage { position: absolute; inset: 0; transform-style: preserve-3d; }
-.scene { position: absolute; left: 0; right: 0; top: 260px; height: 920px; display: flex;
+.scene { position: absolute; left: 0; right: 0; top: 240px; height: 960px; display: flex;
   flex-direction: column; align-items: center; justify-content: center; gap: 44px;
   transform-style: preserve-3d; visibility: hidden; padding: 0 70px; }
 
@@ -41,12 +41,25 @@ body { font-family: "Readex", sans-serif; color: var(--ink); -webkit-font-smooth
 #chip .num { width: 52px; height: 52px; border-radius: 50%; background: var(--accent); color: #fff;
   display: grid; place-items: center; font-size: 30px; }
 
-/* karaoke caption on a paper label */
-#caption { position: absolute; left: 50%; top: 1250px; display: flex; gap: 14px; align-items: center;
-  background: var(--paper); color: #1c1917; padding: 16px 26px; font-weight: 500; font-size: 50px;
-  box-shadow: 0 14px 34px rgba(0,0,0,0.5); white-space: nowrap; }
-#caption .w { padding: 2px 10px; border-radius: 6px; }
-#caption .w.on { background: var(--accent); color: #fff; }
+/* real footage behind everything (two layers so scenes can cross-fade) */
+#footage { position: absolute; inset: 0; overflow: hidden; z-index: 0; } /* own stacking context: layers stay behind */
+#footage img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0;
+  transform-origin: 50% 45%; will-change: transform, opacity; }
+#shade { position: absolute; inset: 0; opacity: 0; pointer-events: none;
+  background:
+    linear-gradient(180deg, rgba(0,0,0,0.55) 0%, rgba(0,0,0,0.18) 22%, rgba(0,0,0,0.25) 55%, rgba(0,0,0,0.78) 100%),
+    radial-gradient(ellipse at 50% 40%, transparent 30%, rgba(0,0,0,0.35) 100%); }
+body.has-footage #grid { display: none; }
+body.has-footage #glow { opacity: 0.35; }
+
+/* big captions: a few words at a time, the spoken word in the accent colour */
+#caption { position: absolute; left: 50%; top: 1290px; width: 980px; min-height: 260px;
+  display: flex; flex-wrap: wrap; justify-content: center; align-content: center; column-gap: 26px; row-gap: 0;
+  font-weight: 700; font-size: 104px; line-height: 1.3; color: #fff; text-align: center; }
+#caption .w { display: inline-block; -webkit-text-stroke: 10px rgba(0,0,0,0.9); paint-order: stroke fill;
+  text-shadow: 0 8px 0 rgba(0,0,0,0.55), 0 0 40px rgba(0,0,0,0.6); }
+#caption .w.on { color: var(--accent); }
+#caption .w.next { color: rgba(255,255,255,0.55); }
 
 /* title */
 .title { font-weight: 700; font-size: 128px; line-height: 1.18; text-align: center; display: flex;

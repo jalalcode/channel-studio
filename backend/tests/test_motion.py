@@ -129,3 +129,107 @@ def test_motion_render_makes_a_video(tmp_path):
     assert (stream["width"], stream["height"]) == (1080, 1920)
     assert int(stream["nb_read_frames"]) == 2 * FPS
     assert seen and seen[-1] == 1.0
+
+
+# ---------- footage, captions and sound ----------
+
+def test_pick_file_prefers_portrait_close_to_1080p():
+    from app.services import broll
+
+    video = {"id": 1, "duration": 8, "video_files": [
+        {"file_type": "video/mp4", "width": 1920, "height": 1080, "link": "landscape"},
+        {"file_type": "video/mp4", "width": 540, "height": 960, "link": "small"},
+        {"file_type": "video/mp4", "width": 1080, "height": 1920, "link": "hd"},
+        {"file_type": "video/mp4", "width": 2160, "height": 3840, "link": "4k"},
+    ]}
+    assert broll.pick_file(video)["link"] == "hd"
+    assert broll.pick_file({"video_files": [{"file_type": "video/mp4", "width": 1920, "height": 1080}]}) is None
+
+
+def test_pick_video_skips_used_and_prefers_long_enough():
+    from app.services import broll
+
+    f = [{"file_type": "video/mp4", "width": 1080, "height": 1920, "link": "x"}]
+    videos = [{"id": 1, "duration": 3, "video_files": f}, {"id": 2, "duration": 2, "video_files": f},
+              {"id": 3, "duration": 12, "video_files": f}]
+    assert broll.pick_video(videos, 6, set())[0]["id"] == 3
+    assert broll.pick_video(videos, 6, {"v3"})[0]["id"] == 1
+    assert broll.pick_video(videos, 6, {"v1", "v2", "v3"}) is None
+
+
+def test_storyboard_keeps_an_english_footage_query():
+    sc = Scene(0, "كلمة كلمة", "عنوان", 0)
+    d = storyboard.sanitize_scene({"section": "s", "broll": "woman typing laptop!! عربي", "beats": []}, sc)
+    assert d["broll"] == "woman typing laptop"
+    auto = storyboard.automatic([Scene(0, "نصيحة عن الموسيقى اليوم", "عنوان", 0)])
+    assert auto[0]["broll"] == "music headphones"
+
+
+def test_soundtrack_mixes_music_and_whooshes(tmp_path, monkeypatch):
+    from app.services import media_tools, soundtrack
+
+    s = get_settings()
+    monkeypatch.setattr(s, "media_dir", tmp_path / "media")
+    monkeypatch.setattr(s, "music_dir", tmp_path / "no-music")
+    voice = tmp_path / "v.mp3"
+    media_tools.silence(voice, 3.0)
+    out = tmp_path / "mix.wav"
+    assert soundtrack.mix(voice, 3.0, [1.0, 2.0], "vid", out) == ["music", "sfx"]
+    assert abs(media_tools.duration(out) - 3.0) < 0.15
+    monkeypatch.setattr(s, "music", "off")
+    monkeypatch.setattr(s, "sfx", False)
+    assert soundtrack.mix(voice, 3.0, [1.0], "vid", out) == []
+
+
+@pytest.mark.skipif(not _motion_ready(), reason="Chromium for Playwright is not installed")
+def test_motion_render_with_footage(tmp_path):
+    from app.motion.render import FPS, build_story, render_frames
+    from app.services import broll, media_tools
+
+    clip = tmp_path / "clip.mp4"
+    subprocess.run([get_settings().ffmpeg_bin, "-loglevel", "error", "-y", "-f", "lavfi", "-i",
+                    "testsrc2=s=540x960:d=1", "-pix_fmt", "yuv420p", str(clip)], check=True)
+    bg = broll.background("video", clip, 1.5, tmp_path / "frames")
+    assert bg["kind"] == "frames" and bg["count"] >= 15
+    designs = [{"section": "", "broll": "x", "beats": [{"word": 0, "type": "title", "text": "عنوان", "accent": ""}]}]
+    story = build_story(designs, [tts.estimate_words("كلمة كلمة كلمة", 0.8)], [1.0], "#E8744F", [bg])
+    audio = tmp_path / "a.mp3"
+    media_tools.silence(audio, 1.0)
+    out = tmp_path / "v.mp4"
+    render_frames(story, audio, out, n_workers=1)
+    assert media_tools.duration(out) >= 0.9
+
+
+def test_prepare_fetches_pexels_footage_with_a_fake_api(tmp_path, monkeypatch):
+    import asyncio
+
+    import httpx
+
+    from app.services import broll
+
+    clip = tmp_path / "clip.mp4"
+    subprocess.run([get_settings().ffmpeg_bin, "-loglevel", "error", "-y", "-f", "lavfi", "-i",
+                    "testsrc2=s=540x960:d=1", "-pix_fmt", "yuv420p", str(clip)], check=True)
+    seen = []
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        seen.append((req.url.path, req.url.params.get("query"), req.headers.get("authorization")))
+        if req.url.path == "/videos/search" and req.url.params["query"] == "city night":
+            return httpx.Response(200, json={"videos": [{"id": 7, "duration": 9, "video_files": [
+                {"file_type": "video/mp4", "width": 1080, "height": 1920, "link": "https://files.test/7.mp4"}]}]})
+        if req.url.path == "/videos/search":
+            return httpx.Response(200, json={"videos": []})
+        if req.url.path == "/v1/search":
+            return httpx.Response(200, json={"photos": []})
+        return httpx.Response(200, content=clip.read_bytes())
+
+    real = httpx.AsyncClient
+    monkeypatch.setattr(broll.httpx, "AsyncClient", lambda **kw: real(transport=httpx.MockTransport(handler), **kw))
+    s = get_settings()
+    monkeypatch.setattr(s, "media_dir", tmp_path / "media")
+    monkeypatch.setattr(s, "pexels_api_key", "test-key")
+    bgs, failed = asyncio.run(broll.prepare(["city night", "nothing here"], [1.0, 1.0], tmp_path / "f"))
+    assert failed == 1 and bgs[1] is None
+    assert bgs[0]["kind"] == "frames" and bgs[0]["count"] >= 15
+    assert (tmp_path / "media" / "broll" / "pexels_v7_1920.mp4").exists()
+    assert seen[0] == ("/videos/search", "city night", "test-key")

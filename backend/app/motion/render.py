@@ -21,17 +21,19 @@ SIZE = (1080, 1920)
 MIN_SHOT = 1.1  # seconds: shorter beats are merged into the previous one
 
 
-def build_story(designs: list[dict], words: list[list[dict]], durations: list[float], accent: str) -> dict:
-    """Timeline with absolute times: one caption block per scene, one shot per beat.
+def build_story(designs: list[dict], words: list[list[dict]], durations: list[float], accent: str,
+                backgrounds: list[dict | None] | None = None) -> dict:
+    """Timeline with absolute times: one caption block per scene (with its footage), one shot per beat.
 
     A beat starts at its spoken word (from the voice timings); beats closer than MIN_SHOT
     are merged into the previous one so nothing flashes by unread.
     """
     s = get_settings()
     captions, shots, t = [], [], 0.0
-    for design, ws, d in zip(designs, words, durations):
+    bgs = backgrounds or [None] * len(designs)
+    for design, ws, d, bg in zip(designs, words, durations, bgs):
         abs_words = [{"w": w["w"], "s": round(t + w["s"], 3), "e": round(t + w["e"], 3)} for w in ws]
-        captions.append({"start": round(t, 3), "end": round(t + d, 3), "words": abs_words})
+        captions.append({"start": round(t, 3), "end": round(t + d, 3), "words": abs_words, "bg": bg})
         starts = []
         for b in design["beats"]:
             at = t if not starts else (abs_words[b["word"]]["s"] if b["word"] < len(abs_words) else None)

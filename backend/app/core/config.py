@@ -34,6 +34,17 @@ class Settings(BaseSettings):
     accent_color: str = "#E8744F"
     chromium_path: str = ""  # optional: a Chromium binary to use instead of Playwright's own
 
+    # Real footage behind the motion scenes: Pexels videos (photos as fallback). Free key: pexels.com/api
+    pexels_api_key: str = ""
+    broll: bool = True  # set false to keep the plain dark background even with a key
+
+    # Sound under the narration: music from assets/music (else a generated loop) + whooshes on shot changes.
+    music: str = "auto"  # auto | off
+    music_dir: Path = BASE_DIR / "assets" / "music"
+    music_volume: float = 0.35
+    sfx: bool = True
+    sfx_volume: float = 0.35
+
     ffmpeg_bin: str = "ffmpeg"
     ffprobe_bin: str = "ffprobe"
 
