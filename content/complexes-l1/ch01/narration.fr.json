@@ -1,0 +1,18 @@
+{
+  "voice": "fr-FR-HenriNeural",
+  "rate": "-4%",
+  "beats": {
+    "intro": "Chapitre un. Les nombres complexes. [[sub]]Un nombre qui vit dans un plan, et pas seulement sur une droite.",
+    "carre": "Sur la droite réelle, [[sq]]un carré n'est jamais négatif. Deux au carré donne quatre, [[neg]]et moins deux au carré donne aussi quatre. [[eq]]Alors l'équation x au carré égale moins un n'a aucune solution réelle. [[i]]Les mathématiciens ont osé inventer un nombre, noté i, [[def]]dont le carré vaut moins un. Ce n'est pas une astuce : en physique, il décrit les oscillations, les circuits et les ondes.",
+    "forme": "Un nombre complexe s'écrit [[z]]z égale a plus i b. [[a]]Le nombre a est la partie réelle, notée {{Re(z)|R e de z}}. [[b]]Le nombre b est la partie imaginaire, notée {{Im(z)|I m de z}}. Attention : [[warn]]la partie imaginaire, c'est b tout seul, sans le i. [[ex]]Par exemple, pour trois plus deux i, la partie réelle vaut trois, et la partie imaginaire vaut deux.",
+    "plan": "Deux nombres réels, c'est un point du plan. [[axes]]L'axe horizontal porte la partie réelle, l'axe vertical la partie imaginaire. [[walk]]Pour placer trois plus deux i, on avance de trois, puis on monte de deux. [[pt]]Ce point est l'image de z. [[real]]Les nombres réels restent sur l'axe horizontal, [[imag]]et i se trouve juste au-dessus de zéro, à une unité.",
+    "q1": "Petite vérification. Lis les deux parties de ce nombre.",
+    "calcul": "On calcule avec i comme avec une lettre, [[rule]]en remplaçant i au carré par moins un. [[dev]]Développons deux plus trois i, fois un plus i. [[terms]]On obtient deux, plus deux i, plus trois i, plus trois i au carré. [[swap]]Le terme trois i au carré devient moins trois. [[group]]On regroupe : deux moins trois donne moins un, et deux i plus trois i donne cinq i. [[res]]Le résultat est moins un plus cinq i.",
+    "module": "Revenons au plan. [[seg]]La distance entre l'origine et le point s'appelle le module, noté r. [[pyth]]Grâce à Pythagore, r égale la racine de a au carré plus b au carré. [[ex]]Pour un plus i racine de trois, on trouve la racine de un plus trois, [[two]]soit deux. [[ang]]L'angle avec l'axe réel est l'argument, noté thêta. [[pi]]Ici, il vaut pi sur trois.",
+    "expo": "Avec le module et l'argument, on écrit [[form]]z égale r e puissance i thêta. C'est la forme exponentielle. [[mult]]Son intérêt : pour multiplier deux complexes, on multiplie les modules [[add]]et on additionne les arguments. [[rot]]Multiplier par i, de module un et d'argument pi sur deux, [[turn]]fait donc tourner le point d'un quart de tour. [[land]]Trois plus deux i devient moins deux plus trois i.",
+    "q2": "À toi. Multiplie par i.",
+    "wrap": "Retenons l'essentiel. [[w1]]i est un nombre dont le carré vaut moins un. [[w2]]Un complexe a plus i b a une partie réelle a et une partie imaginaire b, et se place comme un point du plan. [[w3]]On calcule comme d'habitude, en remplaçant i au carré par moins un. [[w4]]Le module et l'argument donnent la forme exponentielle, où multiplier revient à tourner et à étirer. [[end]]Place maintenant aux exercices.",
+    "final1": "Exercices du chapitre. Prends ton temps.",
+    "finish": "Bravo. C'est la fin du chapitre un sur les nombres complexes."
+  }
+}

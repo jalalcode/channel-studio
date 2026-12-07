@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Les nombres complexes</title>
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="expect" href="#bar" blocking="render"><!-- hold the first frame until the player exists, so the page transition can run -->
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/fr.js"></script>
+<script src="../lib/math.js"></script>
+<script src="../lib/mathjax.js"></script>
+<script src="audio/fr/timings.js"></script>
+<script>
+'use strict';
+const CHAPTER = { number: 1, title: 'Les nombres complexes', minutes: 4, language: 'fr' };
+
+/* ---------- colours that mean something (style.json look.meaning) ---------- */
+const RE = COL.whole, IM = COL.nat, MOD = COL.task, ARG = COL.irr;
+
+/* ---------- chapter drawing helpers ---------- */
+const tex = (p, s, x, y, t0, { size = 56, fill = COL.chalk, anchor = 'middle' } = {}) => { const e = M(p, [TX(s)], { x, y, size, fill, anchor, o: 0 }); show(e, t0); return e; };
+const text = (p, str, x, y, t0, { size = 30, fill = COL.chalk, anchor = 'start', weight = 500 } = {}) => { const e = T(p, str, { x, y, size, fill, anchor, weight, o: 0 }); show(e, t0); return e; };
+// math.js plane with its axes renamed Re and Im (the complex plane)
+const cplane = (p, opts) => {
+  const P = plane(p, opts);
+  P.g.querySelectorAll('text').forEach(e => {
+    if (e.textContent === 'x') { e.textContent = 'Re'; e.setAttribute('font-style', 'normal'); e.setAttribute('fill', RE); }
+    if (e.textContent === 'y') { e.textContent = 'Im'; e.setAttribute('font-style', 'normal'); e.setAttribute('fill', IM); }
+  });
+  return P;
+};
+const strike = (p, x0, y0, x1, y1, t0) => draw(path(p, `M${x0} ${y0}L${x1} ${y1}`, { stroke: COL.bad, 'stroke-width': 6, 'stroke-linecap': 'round' }, { d: 0 }), t0, .35);
+const box = (p, x, y, w, h, color, t0) => { const r = mk('rect', { x: x - w / 2, y: y - h / 2, width: w, height: h, rx: 18, fill: 'none', stroke: color, 'stroke-width': 4 }, p); put(r, { o: 0 }); show(r, t0, .5); return r; };
+
+/* ---------- beats: [id, title, run(m, D), { ask }?] ---------- */
+const BEATS = [
+  ['intro', 'Les nombres complexes', (m, D) => {
+    const g = G(scene, { o: 0, y: 24 });
+    T(g, 'UE101 Mathématiques · Chapitre 1', { x: 800, y: 330, size: 28, fill: COL.dim, anchor: 'middle' });
+    T(g, 'Les nombres complexes', { x: 800, y: 440, size: 92, weight: 600, anchor: 'middle' });
+    tw(g, { o: 1, y: 0 }, .2, 1.1, out);
+    const r = text(scene, 'Un nombre qui vit dans un plan', 800, 600, m('sub'), { size: 36, fill: COL.task, anchor: 'middle' });
+    tw(g, { o: 0, y: -24 }, D - .9, .8); hide(r, D - .9, .8);
+  }],
+
+  ['carre', 'Un carré négatif ?', (m) => {
+    const p = panel(0);
+    header(p, 'Sur la droite réelle', .1, 800, 130);
+    tex(p, '2^2 = 4', 560, 250, m('sq'), { size: 64 });
+    tex(p, '(-2)^2 = 4', 1040, 250, m('neg'), { size: 64 });
+    text(p, 'un carré réel n’est jamais négatif', 800, 335, m('neg', 1.4), { size: 28, fill: COL.dim, anchor: 'middle' });
+    const q = tex(p, 'x^2 = -1', 800, 470, m('eq'), { size: 76 });
+    text(p, 'aucune solution réelle', 800, 545, m('eq', 2.2), { size: 32, fill: COL.bad, anchor: 'middle', weight: 600 });
+    tw(q, { o: .45 }, m('i'), .5);
+    text(p, 'un nouveau nombre :', 690, 712, m('i', .3), { size: 34, fill: COL.dim, anchor: 'end' });
+    const i2 = tex(p, 'i^2 = -1', 860, 718, m('def'), { size: 84, fill: COL.task });
+    box(p, 860, 692, 340, 130, COL.task, m('def', .4));
+    pulse(i2, m('def', .9), 1.12);
+  }],
+
+  ['forme', 'La forme algébrique', (m) => {
+    const p = panel(0);
+    const row = tokens(p, ['z', ' = ', { t: 'a', fill: RE }, ' + ', 'i', { t: 'b', fill: IM }], { x: 800, y: 270, size: 110, anchor: 'middle', o: 0 });
+    row.forEach((e, k) => show(e, m('z', k * .12)));
+    const under = (e, lx, color, line1, line2, t0) => {
+      const x = e._px;
+      draw(path(p, `M${x - 34} 310Q${x} 336 ${x + 34} 310M${x} 326L${lx} 362`, { stroke: color, 'stroke-width': 4, fill: 'none' }, { d: 0 }), t0, .5);
+      text(p, line1, lx, 400, t0 + .3, { size: 30, fill: color, anchor: 'middle', weight: 600 });
+      tex(p, line2, lx, 452, t0 + .6, { size: 40, fill: color });
+    };
+    under(row[2], 560, RE, 'partie réelle', '\\mathrm{Re}(z) = a', m('a'));
+    under(row[5], 1080, IM, 'partie imaginaire', '\\mathrm{Im}(z) = b', m('b'));
+    tex(p, '\\mathrm{Im}(z) = b', 600, 580, m('warn'), { size: 46, fill: IM });
+    text(p, '✓', 760, 580, m('warn', .3), { size: 46, fill: COL.good, weight: 700 });
+    const bad = tex(p, '\\mathrm{Im}(z) = ib', 1000, 580, m('warn', .7), { size: 46, fill: COL.dim });
+    strike(p, 890, 566, 1110, 566, m('warn', 1.4));
+    tw(bad, { o: .5 }, m('warn', 1.7), .4);
+    tex(p, 'z = 3 + 2i', 520, 740, m('ex'), { size: 56 });
+    text(p, '→', 720, 738, m('ex', .8), { size: 48, fill: COL.dim, anchor: 'middle' });
+    tex(p, '\\mathrm{Re}(z) = 3', 930, 740, m('ex', 2.2), { size: 46, fill: RE });
+    tex(p, '\\mathrm{Im}(z) = 2', 1240, 740, m('ex', 3.8), { size: 46, fill: IM });
+  }],
+
+  ['plan', 'Le plan complexe', (m) => {
+    const p = panel(0);
+    tex(p, 'z = 3 + 2i', 330, 300, .3, { size: 64 });
+    text(p, 'un complexe', 330, 380, .6, { size: 30, fill: COL.dim, anchor: 'middle' });
+    text(p, '= un point du plan', 330, 420, .8, { size: 30, fill: COL.dim, anchor: 'middle' });
+    const P = cplane(p, { cx: 1000, cy: 560, u: 80, x0: -4, x1: 4, y0: -3, y1: 3, t0: m('axes', -.3) });
+    S.P = P;
+    P.walk(3, 2, m('walk'), { label: 'z' });
+    text(p, 'image de z', P.PX(3) + 20, P.PY(2) - 50, m('pt'), { size: 28, fill: COL.task, weight: 600 });
+    [-2, 1, 3.5].forEach((v, k) => P.dot(v, 0, RE, m('real', k * .25), { r: 8 }));
+    text(p, 'les réels', P.PX(-3.5), P.PY(0) + 60, m('real', .6), { size: 26, fill: RE, weight: 600 });
+    P.dot(0, 1, IM, m('imag'), { r: 9, label: 'i', dx: 16, dy: -10 });
+  }],
+
+  ['q1', 'Vérification', () => {
+    const p = panel(0);
+    tex(p, 'z = -2 + 5i', 800, 300, .2, { size: 96 });
+  }, { ask: done => quiz(BAND, [{
+    id: 'c-parties', prompt: ['Donne la partie réelle et la partie imaginaire de ', $tex('z = -2 + 5i'), '.'],
+    build: blanks([
+      { parts: [TX('\\mathrm{Re}(z) = '), { box: '-2' }], why: 'La partie réelle est le nombre sans i : −2.', hint: 'Prends le nombre qui n’est pas multiplié par i, avec son signe.' },
+      { parts: [TX('\\mathrm{Im}(z) = '), { box: '5' }], why: 'La partie imaginaire est le nombre devant i : 5, sans le i.', hint: 'C’est le coefficient de i, écrit sans le i.' },
+    ]),
+  }], done) }],
+
+  ['calcul', 'Calculer avec i', (m) => {
+    const p = panel(0);
+    tex(p, 'i^2 = -1', 1380, 160, .2, { size: 44, fill: COL.task });
+    box(p, 1380, 145, 220, 76, COL.task, m('rule'));
+    tex(p, '(2 + 3i)(1 + i)', 800, 280, m('dev'), { size: 64 });
+    text(p, '=', 470, 452, m('terms'), { size: 60, fill: COL.dim, anchor: 'middle' });
+    const row = tokens(p, ['2', ' + ', '2i', ' + ', '3i', ' + ', { t: ['3i', E('2')], fill: COL.task }], { x: 800, y: 450, size: 64, anchor: 'middle', o: 0 });
+    row.forEach((e, k) => show(e, m('terms', k * .35)));
+    const r2 = collapse(row, 5, 6, [' − 3'], m('swap', .4));
+    collapse(r2, 2, 4, [{ t: '5i' }].map(x => x.t), m('group', 2.2));
+    text(p, '=', 470, 652, m('res'), { size: 60, fill: COL.dim, anchor: 'middle' });
+    const res = M(p, [TX('-1 + 5i')], { x: 800, y: 650, size: 76, fill: COL.task, anchor: 'middle', o: 0 });
+    show(res, m('res', .2));
+    box(p, 800, 626, 360, 120, COL.task, m('res', .8));
+  }],
+
+  ['module', 'Module et argument', (m) => {
+    const p = panel(0);
+    const P = cplane(p, { cx: 1060, cy: 640, u: 150, x0: -1, x1: 2, y0: -1, y1: 2, t0: .2 });
+    const a = 1, b = Math.sqrt(3), ox = P.PX(0), oy = P.PY(0), zx = P.PX(a), zy = P.PY(b);
+    P.dot(a, b, COL.task, .5, { label: 'z' });
+    draw(path(p, `M${ox} ${oy}L${zx} ${zy}`, { stroke: MOD, 'stroke-width': 6 }, { d: 0 }), m('seg'), .7);
+    text(p, 'r', (ox + zx) / 2 - 30, (oy + zy) / 2, m('seg', .6), { size: 40, fill: MOD, weight: 700, anchor: 'middle' });
+    draw(path(p, `M${ox} ${oy}H${zx}`, { stroke: RE, 'stroke-width': 4, 'stroke-dasharray': '10 8' }, { d: 0 }), m('pyth'), .5);
+    draw(path(p, `M${zx} ${oy}V${zy}`, { stroke: IM, 'stroke-width': 4, 'stroke-dasharray': '10 8' }, { d: 0 }), m('pyth', .4), .5);
+    tex(p, 'a', (ox + zx) / 2, oy + 44, m('pyth', .5), { size: 36, fill: RE });
+    tex(p, 'b', zx + 30, (oy + zy) / 2, m('pyth', .8), { size: 36, fill: IM });
+    tex(p, 'r = \\sqrt{a^2 + b^2}', 380, 260, m('pyth', 1), { size: 60, fill: MOD });
+    tex(p, 'z = 1 + i\\sqrt{3}', 380, 400, m('ex'), { size: 52 });
+    tex(p, 'r = \\sqrt{1 + 3}', 340, 510, m('ex', 2), { size: 52, fill: MOD });
+    tex(p, '= 2', 520, 510, m('two'), { size: 52, fill: MOD });
+    const R = 60, ang = Math.PI / 3;
+    draw(path(p, `M${ox + R} ${oy}A${R} ${R} 0 0 0 ${ox + R * Math.cos(ang)} ${oy - R * Math.sin(ang)}`, { stroke: ARG, 'stroke-width': 5, fill: 'none' }, { d: 0 }), m('ang'), .6);
+    tex(p, '\\theta', ox + 82, oy - 30, m('ang', .5), { size: 38, fill: ARG });
+    tex(p, '\\theta = \\dfrac{\\pi}{3}', 380, 660, m('pi'), { size: 56, fill: ARG });
+  }],
+
+  ['expo', 'La forme exponentielle', (m) => {
+    const p = panel(0);
+    tex(p, 'z = r\\,e^{i\\theta}', 380, 230, m('form'), { size: 72 });
+    text(p, 'forme exponentielle', 380, 300, m('form', 1.2), { size: 28, fill: COL.dim, anchor: 'middle' });
+    tex(p, '|zz\'| = r\\,r\'', 380, 420, m('mult'), { size: 46, fill: MOD });
+    tex(p, '\\arg(zz\') = \\theta + \\theta\'', 380, 510, m('add'), { size: 46, fill: ARG });
+    tex(p, 'i = e^{i\\pi/2}', 380, 660, m('rot'), { size: 52, fill: COL.task });
+    text(p, '× i = un quart de tour', 380, 730, m('turn'), { size: 30, fill: COL.task, anchor: 'middle', weight: 600 });
+    const P = cplane(p, { cx: 1120, cy: 600, u: 72, x0: -4, x1: 4, y0: -2, y1: 4, t0: .3 });
+    const ox = P.PX(0), oy = P.PY(0), Rr = Math.hypot(3, 2) * P.u, a0 = Math.atan2(2, 3);
+    P.arrow(0, 0, 3, 2, COL.chalk, .6);
+    tex(p, 'z', P.PX(3) + 26, P.PY(2) + 10, .9, { size: 38 });
+    const at = q => { const a = a0 + q * Math.PI / 2; return [ox + Rr * Math.cos(a), oy - Rr * Math.sin(a)]; };
+    const [x1, y1] = at(1);
+    draw(path(p, `M${at(0)[0]} ${at(0)[1]}A${Rr} ${Rr} 0 0 0 ${x1} ${y1}`, { stroke: COL.task, 'stroke-width': 3, 'stroke-dasharray': '8 8', fill: 'none' }, { d: 0 }), m('turn'), 2.2, io);
+    const d = G(p, { x: at(0)[0], y: at(0)[1], o: 0 });
+    mk('circle', { r: 11, fill: COL.task, stroke: COL.board, 'stroke-width': 2 }, d);
+    show(d, m('turn'), .2);
+    prog(q => { const [x, y] = at(q); put(d, { x, y }); }, m('turn'), 2.2, io);
+    P.arrow(0, 0, -2, 3, COL.task, m('land'));
+    tex(p, 'iz = -2 + 3i', P.PX(-2) - 20, P.PY(3) - 30, m('land', .3), { size: 38, fill: COL.task, anchor: 'end' });
+    const sq = 22, u1 = [3 / Math.hypot(3, 2), -2 / Math.hypot(3, 2)], u2 = [-2 / Math.hypot(3, 2), -3 / Math.hypot(3, 2)];
+    draw(path(p, `M${ox + sq * u1[0]} ${oy + sq * u1[1]}L${ox + sq * (u1[0] + u2[0])} ${oy + sq * (u1[1] + u2[1])}L${ox + sq * u2[0]} ${oy + sq * u2[1]}`, { stroke: COL.task, 'stroke-width': 3, fill: 'none' }, { d: 0 }), m('land', .8), .4);
+  }],
+
+  ['q2', 'À toi', () => {
+    const p = panel(0);
+    tex(p, 'i \\times (1 + 2i)', 800, 300, .2, { size: 96 });
+    tex(p, 'i^2 = -1', 1380, 160, .4, { size: 44, fill: COL.task });
+  }, { ask: done => quiz(BAND, [{
+    id: 'c-fois-i', prompt: ['Calcule ', $tex('i(1 + 2i)'), ' et écris-le sous la forme ', $tex('a + ib'), '.'],
+    build: blanks([{ parts: [TX('i(1 + 2i) = '), { box: '-2' }, TX('\\;+\\;'), { box: '1' }, TX('\\,i')],
+      why: 'i(1 + 2i) = i + 2i² = i − 2, donc −2 + i : le point (1, 2) a tourné d’un quart de tour.',
+      hint: 'Développe : i × 1 + i × 2i, puis remplace i² par −1.' }]),
+  }], done) }],
+
+  ['wrap', 'À retenir', (m) => {
+    const p = panel(0);
+    [['i^2 = -1 \\quad \\text{: un nouveau nombre}', 'w1'],
+     ['z = a + ib \\quad \\text{: } \\mathrm{Re}(z) = a,\\ \\mathrm{Im}(z) = b \\text{, un point du plan}', 'w2'],
+     ['\\text{On calcule normalement, avec } i^2 = -1', 'w3'],
+     ['z = r\\,e^{i\\theta} \\quad \\text{: multiplier = tourner et étirer}', 'w4']].forEach(([s, mark], i) => {
+      const g = G(p, { x: -16, y: 230 + i * 140, o: 0 });
+      mk('circle', { cx: 200, cy: -14, r: 26, fill: COL.task }, g);
+      T(g, String(i + 1), { x: 200, y: -3, size: 30, fill: COL.board, weight: 700, anchor: 'middle' });
+      M(g, [TX(s)], { x: 260, y: 0, size: 40, anchor: 'start' });
+      tw(g, { o: 1, x: 0 }, m(mark), .6);
+    });
+  }],
+
+  ['final1', 'Exercices', () => { panel(0); }, { ask: done => quiz(SCREEN, [
+    { id: 'p-module', prompt: ['Calcule le module de ', $tex('z = 3 + 4i'), '.'],
+      build: blanks([{ parts: [TX('|z| = '), { box: '5' }], why: '√(3² + 4²) = √25 = 5.', hint: 'r = √(a² + b²), avec a = 3 et b = 4.' }]) },
+    { id: 'p-argument', prompt: ['Quel est l’argument de ', $tex('i'), ' ?'],
+      build: choice([[$tex('0')], [$tex('\\pi/4')], [$tex('\\pi/2')], [$tex('\\pi')]], 2,
+        'i est à une unité au-dessus de 0, sur l’axe imaginaire : un angle droit, π/2.',
+        ['0 est l’argument d’un réel positif, sur l’axe horizontal.', 'π/4 serait le point 1 + i, à mi-chemin entre les axes.', null, 'π est l’argument d’un réel négatif, comme −1.']) },
+    { id: 'p-carre', prompt: ['Calcule ', $tex('(1 - i)^2'), ' sous la forme ', $tex('a + ib'), '.'],
+      build: blanks([{ parts: [TX('(1 - i)^2 = '), { box: '0' }, TX('\\;+\\;'), { box: '-2' }, TX('\\,i')],
+        why: '(1 − i)² = 1 − 2i + i² = 1 − 2i − 1 = −2i : partie réelle 0, partie imaginaire −2.',
+        hint: 'Utilise (a − b)² = a² − 2ab + b², puis i² = −1.' }]) },
+  ], done, 'Exercices du chapitre') }],
+
+  ['finish', 'Terminé', () => { panel(0); }, { ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

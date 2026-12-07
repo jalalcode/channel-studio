@@ -1,0 +1,64 @@
+{
+  "schema": 1,
+  "tier": 1,
+  "book": {
+    "title": "Mathématiques L1",
+    "slug": "complexes-l1",
+    "language": "fr",
+    "readers": "L1 Portail Physique-Chimie, Université de Lorraine (UE101 Mathématiques)",
+    "pilot": "ch01",
+    "use": "usage personnel ; contenu original, aucune source sous droits"
+  },
+  "words": [
+    "Choix de l'utilisateur : « Les nombres complexes », « Français », « Edge TTS gratuit », « Des figures qui changent » (niveau 1)."
+  ],
+  "look": {
+    "palette": {
+      "board": "engine default (dark)",
+      "ink": "#ece8dc"
+    },
+    "meaning": {
+      "partie réelle (Re)": "COL.whole #86c9e8",
+      "partie imaginaire (Im)": "COL.nat #f4a48c",
+      "module, résultat": "COL.task #f0b45a",
+      "argument (θ)": "COL.irr #8fd6b0"
+    },
+    "fonts": {
+      "text": "system UI",
+      "math": "MathJax (TX) et serif"
+    },
+    "notation": "Re(z), Im(z) en romain ; i en italique ; z = a + ib ; arguments en radians (π/3)"
+  },
+  "voice": {
+    "engine": "edge",
+    "voice": "fr-FR-HenriNeural",
+    "rate": "-4%"
+  },
+  "pacing": {
+    "minutes": [
+      4,
+      6
+    ],
+    "checks": "deux vérifications dans le cours, trois exercices à la fin"
+  },
+  "engine": {
+    "source": "DozenTwelve/Papermorph",
+    "ref": "engine-v2.16"
+  },
+  "models": {
+    "all": "host default: one agent ran every step"
+  },
+  "components": [
+    {
+      "name": "cplane",
+      "file": "site/complexes-l1/ch01/index.html",
+      "what": "plan complexe (plane() de math.js, axes Re et Im)"
+    },
+    {
+      "name": "fr.js",
+      "file": "site/complexes-l1/lib/fr.js",
+      "what": "textes de l'interface en français"
+    }
+  ],
+  "approved": []
+}
