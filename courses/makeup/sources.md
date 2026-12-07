@@ -130,3 +130,30 @@
 ## 7.5 الأخطاء الشائعة
 - [FDA: Cosmetics shelf life](https://www.fda.gov/cosmetics/resources-consumers-cosmetics/cosmetics-safety-qa-shelf-life)
 - [Cleveland Clinic: Cleaning makeup brushes](https://health.clevelandclinic.org/cleaning-makeup-brushes)
+
+## 8.1 · 8.4 أشكال الجسم والقصّات
+- [MasterClass: How to take your measurements and find your body shape](https://www.masterclass.com/articles/how-to-take-your-measurements-and-find-your-body-shape)
+- [Who What Wear: Body shape calculator](https://www.whowhatwear.com/how-to-find-body-shape-calculator)
+- [The Concept Wardrobe: Determine your body shape](https://theconceptwardrobe.com/build-a-wardrobe/determine-your-body-shapes)
+- ملاحظة: حدود الأرقام بين الأشكال تختلف بين المصادر، وهي تصنيفات أزياء لا تصنيفات طبية.
+
+## 8.2 التحليل الموسمي
+- [Wikipedia: Color analysis](https://en.wikipedia.org/wiki/Color_analysis): الأصل في كتاب Color Me Beautiful في الثمانينيات.
+- [The Concept Wardrobe: Colour analysis](https://theconceptwardrobe.com/colour-analysis)
+- [Glam: Color analysis explained](https://www.glam.com/1289873/color-analysis-explained): نقد ربط البشرة السمراء تلقائياً بالخريف أو الشتاء.
+
+## 8.3 فتحات العنق
+- [Inside Out Style: How to choose the perfect neckline](https://insideoutstyleblog.com/2014/10/how-to-choose-the-perfect-shape-neckline.html)
+- [A Well Styled Life: Best necklines for every face shape](https://awellstyledlife.com/whats-the-best-neckline-for-your-face-and-body/)
+- [Sew Guide: Face shapes clothing tips](https://sewguide.com/face-shapes-clothing-tips/)
+- ملاحظة: المصادر تختلف في تفاصيل وجه القلب.
+
+## 8.5 الحجاب
+- [Haute Hijab: Hijab styles for different face shapes](https://blog.hautehijab.com/post/hijab-styles-for-different-face-shapes)
+- [The List: Style your hijab based on your face shape](https://thelist.com/1263290/how-style-hijab-scarf-based-face-shape)
+- [Arabia Weddings: The right hijab for your face shape](https://www.arabiaweddings.com/tips/fashion/right-hijab-your-face-shape)
+- ملاحظة: المصادر مدونات ومتاجر، لا إجماع خبراء، خاصة للوجه الطويل. وهي اقتراحات أناقة لا أحكام شرعية.
+
+## 8.6 الإكسسوارات
+- [Fire Mountain Gems: Face shape and jewelry choices](https://www.firemountaingems.com/learn/categories/essential-resources/design-principles/6B1Q-article.html)
+- [AAD: Test skin care products](https://www.aad.org/public/everyday-care/skin-care-secrets/prevent-skin-problems/test-skin-care-products)
