@@ -1,0 +1,176 @@
+/* Book stylesheet for EPUB 3 readers (Apple Books, Google Play Books, Kobo, Kindle, Thorium...).
+   Plain CSS 2.1 plus a few safe CSS 3 rules, so older reading systems still lay it out.
+   Fonts are left to the reader unless the book embeds some (book.json "embed_fonts"). */
+
+html, body { margin: 0; padding: 0; }
+body {
+  font-family: serif;
+  line-height: 1.6;
+  text-align: justify;
+  widows: 2;
+  orphans: 2;
+  hyphens: auto;
+  -webkit-hyphens: auto;
+}
+html[dir="rtl"] body { line-height: 1.9; hyphens: none; -webkit-hyphens: none; }
+
+p { margin: 0; text-indent: 1.4em; }
+h1 + p, h2 + p, h3 + p, h4 + p, hr + p, figure + p, blockquote + p, .box + p, ul + p, ol + p,
+.table-wrap + p, pre + p, .sec > p:first-child { text-indent: 0; }
+
+h1, h2, h3, h4, h5, h6 {
+  font-family: sans-serif;
+  line-height: 1.3;
+  text-align: start;
+  page-break-after: avoid;
+  break-after: avoid;
+  hyphens: none;
+}
+html[dir="rtl"] h1, html[dir="rtl"] h2, html[dir="rtl"] h3, html[dir="rtl"] h4 { text-align: right; line-height: 1.6; }
+h1 { font-size: 1.7em; margin: 2.5em 0 1.4em; text-align: center; }
+html[dir="rtl"] h1 { text-align: center; }
+h2 { font-size: 1.3em; margin: 1.8em 0 0.6em; }
+h3 { font-size: 1.12em; margin: 1.4em 0 0.4em; }
+h4, h5, h6 { font-size: 1em; margin: 1.2em 0 0.3em; }
+
+.sec { page-break-before: always; break-before: page; }
+.sec > h1:first-child { margin-top: 3em; }
+.sec-chapter > h1:first-child:after {
+  content: "";
+  display: block;
+  width: 3em;
+  margin: 0.7em auto 0;
+  border-bottom: 2px solid #b08d57;
+}
+
+/* part pages */
+.sec-part { text-align: center; }
+.sec-part > h1 { margin-top: 35%; font-size: 2em; }
+
+/* front matter */
+.titlepage { text-align: center; margin-top: 22%; }
+.tp-series { font-family: sans-serif; font-size: 0.85em; letter-spacing: 0.08em; color: #7a6a52; text-indent: 0; }
+html[dir="rtl"] .tp-series { letter-spacing: 0; }
+.tp-title { font-size: 2.2em; margin: 0.6em 0 0.3em; text-align: center; }
+.tp-subtitle { font-size: 1.15em; font-style: italic; text-indent: 0; text-align: center; }
+html[dir="rtl"] .tp-subtitle { font-style: normal; }
+.tp-ornament { margin: 1.4em 0; font-size: 1.4em; color: #b08d57; text-align: center; }
+.tp-author { font-size: 1.2em; text-indent: 0; text-align: center; }
+.tp-publisher { margin-top: 4em; font-size: 0.9em; text-indent: 0; text-align: center; }
+.copyright { margin-top: 50%; font-size: 0.85em; text-align: center; }
+.copyright p { text-indent: 0; margin: 0.3em 0; text-align: center; }
+.dedication { margin-top: 35%; text-align: center; font-style: italic; }
+.dedication p { text-indent: 0; text-align: center; }
+html[dir="rtl"] .dedication { font-style: normal; }
+
+/* table of contents page */
+.toc-page nav ol { list-style: none; padding: 0; margin: 0; }
+.toc-page nav ol ol { padding-left: 1.4em; font-size: 0.92em; }
+html[dir="rtl"] .toc-page nav ol ol { padding-left: 0; padding-right: 1.4em; }
+.toc-page nav li { margin: 0.45em 0; }
+.toc-page nav a { text-decoration: none; color: inherit; }
+.toc-title { text-align: center; }
+
+/* cover */
+.cover { margin: 0; padding: 0; text-align: center; }
+.cover-page { height: 100%; margin: 0; padding: 0; text-align: center; }
+.cover-page svg { height: 100%; width: 100%; }
+
+/* text elements */
+blockquote {
+  margin: 1em 1.5em;
+  padding: 0.2em 1em;
+  border-left: 3px solid #c9b48a;
+  font-style: italic;
+}
+html[dir="rtl"] blockquote { border-left: none; border-right: 3px solid #c9b48a; font-style: normal; }
+blockquote p { text-indent: 0; margin: 0.4em 0; }
+
+ul, ol { margin: 0.8em 0; padding-left: 1.6em; }
+html[dir="rtl"] ul, html[dir="rtl"] ol { padding-left: 0; padding-right: 1.6em; }
+li { margin: 0.3em 0; }
+
+hr.scene-break { border: none; text-align: center; margin: 1.6em 0; height: 1.2em; }
+hr.scene-break:after { content: "* * *"; letter-spacing: 0.4em; color: #8a7a62; }
+
+code { font-family: monospace; font-size: 0.9em; background: #f3f1ec; padding: 0 0.2em; }
+pre { font-family: monospace; font-size: 0.82em; line-height: 1.4; background: #f5f3ee; padding: 0.8em; white-space: pre-wrap; text-align: left; border-radius: 4px; }
+pre code { background: none; padding: 0; }
+mark { background: #fff2a8; color: inherit; }
+a { color: #2b59a3; }
+sup { line-height: 0; }
+
+/* figures */
+figure, .figure { margin: 1.2em 0; text-align: center; page-break-inside: avoid; break-inside: avoid; }
+figure img, .figure img, p img { max-width: 100%; height: auto; }
+figure img { max-height: 92vh; }
+figcaption { font-family: sans-serif; font-size: 0.85em; color: #555; margin-top: 0.4em; text-align: center; text-indent: 0; }
+
+/* tables */
+.table-wrap { margin: 1em 0; overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 0.9em; page-break-inside: avoid; }
+th, td { border: 1px solid #cfc8bb; padding: 0.35em 0.55em; text-align: start; vertical-align: top; }
+html[dir="rtl"] th, html[dir="rtl"] td { text-align: right; }
+th { background: #efe9dd; font-family: sans-serif; }
+.al-center { text-align: center !important; }
+.al-end { text-align: right; }
+html[dir="rtl"] .al-end { text-align: left !important; }
+
+/* boxes  (:::tip Title ... :::) */
+.box {
+  margin: 1.2em 0;
+  padding: 0.7em 1em;
+  border-left: 5px solid #8a9bb0;
+  background: #f4f6f9;
+  page-break-inside: avoid;
+  break-inside: avoid;
+}
+html[dir="rtl"] .box { border-left: none; border-right: 5px solid #8a9bb0; }
+.box p { text-indent: 0; margin: 0.35em 0; }
+.box-title { font-family: sans-serif; font-weight: bold; margin-bottom: 0.4em; }
+.box-tip, .box-keypoints, .box-objectives { border-color: #3f9a6b; background: #eef7f1; }
+.box-warning, .box-important { border-color: #d0743c; background: #fdf1e8; }
+.box-definition, .box-rule { border-color: #5a6fb8; background: #eef1fa; }
+.box-example, .box-case { border-color: #9a7bc2; background: #f4f0fa; }
+.box-exercise, .box-activity, .box-question, .box-quiz { border-color: #d6a21e; background: #fdf8e6; }
+.box-summary, .box-reflection { border-color: #4a8fa8; background: #ecf5f8; }
+.box-hadith, .box-ayah, .box-quote { border-color: #b08d57; background: #f8f3ea; text-align: center; }
+.box-hadith p, .box-ayah p, .box-quote p { text-align: center; }
+.box-answer { border-color: #9aa39a; background: #f4f5f4; font-size: 0.92em; }
+.box-fact, .box-info, .box-story { border-color: #5aa0c8; background: #eef6fb; }
+html[dir="rtl"] .box-tip, html[dir="rtl"] .box-keypoints, html[dir="rtl"] .box-objectives { border-right-color: #3f9a6b; }
+
+/* footnotes */
+.footnotes { margin-top: 2.5em; border-top: 1px solid #ccc; font-size: 0.85em; }
+.notes-title { font-size: 1em; }
+.footnotes aside p { text-indent: 0; margin: 0.3em 0; }
+
+.pagebreak { page-break-after: always; break-after: page; height: 0; }
+
+/* ---------------------------------------------------------------- themes */
+
+/* children's picture books: big type, centered, one image per page */
+.theme-kids { font-family: sans-serif; font-size: 1.25em; line-height: 1.8; text-align: center; }
+html[dir="rtl"] .theme-kids { line-height: 2.1; }
+.theme-kids p { text-indent: 0; margin: 0.6em 0; text-align: center; }
+.theme-kids h1 { font-size: 1.6em; color: #d9480f; }
+.theme-kids figure { margin: 0.4em 0 0.8em; }
+.theme-kids figure img { max-height: 70vh; border-radius: 12px; }
+.theme-kids .sec-chapter > h1:first-child:after { border-color: #ffb703; }
+
+/* classic: literature, history, religion */
+.theme-classic h1, .theme-classic h2, .theme-classic h3 { font-family: serif; }
+.theme-classic .sec-chapter > h1:first-child { font-weight: normal; letter-spacing: 0.02em; }
+
+/* modern: guides, business, technology */
+.theme-modern { text-align: left; }
+html[dir="rtl"] .theme-modern { text-align: right; }
+.theme-modern p { text-indent: 0; margin: 0 0 0.75em; }
+.theme-modern h1 { text-align: start; }
+html[dir="rtl"] .theme-modern h1 { text-align: right; }
+.theme-modern .sec-chapter > h1:first-child:after { margin-left: 0; margin-right: 0; border-color: #2b59c3; }
+
+/* academic: numbered feel, compact */
+.theme-academic { font-size: 0.98em; }
+.theme-academic p { text-indent: 1.2em; }
+.theme-academic h2 { border-bottom: 1px solid #ddd; padding-bottom: 0.2em; }
