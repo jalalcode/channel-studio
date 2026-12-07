@@ -1,0 +1,12 @@
+{
+  "skills": {
+    "papermorph": {
+      "commit": "f8b453fbeee73e9d8c8d365dd6a9be3169b0ab34",
+      "computedHash": "3fe9e95ee35bd4bf3126f6e8f58c723f3b2501c15a53337367cec3249cf6a342",
+      "skillPath": ".claude/skills/papermorph/SKILL.md",
+      "source": "DozenTwelve/Papermorph",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}
