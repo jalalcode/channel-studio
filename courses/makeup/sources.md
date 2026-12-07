@@ -44,3 +44,19 @@
 - NIH Elements of Morphology — Lips / Philtrum / Face: https://elementsofmorphology.nih.gov/anatomy-oral.shtml · https://elementsofmorphology.nih.gov/anatomy-philtrum.shtml · https://elementsofmorphology.nih.gov/anatomy-head_face.shtml
 
 ملاحظة الوحدة 2: أشكال الوجه والعيون والشفاه واختبارات الدرجة التحتية تصنيفات وصفية من فن المكياج، لا تصنيفات طبية. لم نجد مصدراً طبياً يتحقق من اختبارات الدرجة التحتية، لذلك قدمناها في الدروس على أنها تقريبية.
+
+## 4.1 مبدأ الضوء والظل
+- L'Oréal Paris — Bronzer vs Contour: https://www.lorealparisusa.com/beauty-magazine/makeup/face-makeup/bronzer-vs-contour-difference
+- Charlotte Tilbury — Bronzer vs Contour: https://www.charlottetilbury.com/us/secrets/bronzer-vs-contour
+
+## 4.2 الكونتور حسب شكل الوجه
+- Charlotte Tilbury — How to Contour for Every Face Shape: https://www.charlottetilbury.com/us/secrets/how-to-contour-every-face-shape
+- e.l.f. Cosmetics — How to Contour Based on Your Face Shape: https://www.elfcosmetics.com/discover/how-to-contour-based-on-your-face-shape
+- MasterClass — How to Contour a Round Face: https://www.masterclass.com/articles/how-to-contour-a-round-face
+
+## 4.3 الهايلايتر · 4.4 البلاشر · 4.5 التطبيق
+- Charlotte Tilbury — How to Contour for Every Face Shape (المرجع السابق)
+- L'Oréal Paris — How to Determine Undertones: https://www.lorealparisusa.com/beauty-magazine/makeup/face-makeup/how-to-determine-undertones
+- FDA — Using Cosmetics Safely (النظافة وعدم المشاركة): https://www.fda.gov/cosmetics/resources-consumers-cosmetics/using-cosmetics-safely
+
+ملاحظة الوحدة 4: مواضع الكونتور والإضاءة والبلاشر حسب شكل الوجه إرشادات من فناني المكياج وشركات التجميل، وتختلف قليلاً بين المصادر؛ جُمعت هنا القواعد التي تتفق عليها أغلبها. مواضع البلاشر لكل شكل لم نجد لها مصدراً مفصلاً يمكن التحقق منه، فبُنيت على مبدأ التوازن نفسه.
