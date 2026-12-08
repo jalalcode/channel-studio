@@ -22,8 +22,8 @@ h2{font-size:70px;font-weight:700;color:var(--accent);line-height:1.2}
 .crop{position:relative;overflow:hidden;border-radius:28px}
 .crop img{position:absolute;max-width:none}
 img.full{display:block;border-radius:24px}
-.ilabel{position:absolute;bottom:34px;left:36px;background:#3b2a2acc;color:#fff;font-size:30px;border-radius:24px;padding:6px 20px}
-.pin{position:absolute;transform:translate(50%,-50%);display:flex;align-items:center;gap:10px}
+.ilabel{position:absolute;background:#3b2a2acc;color:#fff;font-size:30px;border-radius:24px;padding:6px 20px}
+.pin{position:absolute;transform:translate(14px,-50%);display:flex;align-items:center;gap:10px;direction:rtl}
 .pin .dot{width:28px;height:28px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 10px #b0306a33}
 .pin .pl{background:var(--accent);color:#fff;font-size:30px;font-weight:700;border-radius:18px;padding:4px 16px;white-space:nowrap}
 .stamp{position:absolute;top:-30px;left:-40px;width:190px;height:190px;border:12px solid #d22b4b;color:#d22b4b;border-radius:50%;
@@ -61,3 +61,6 @@ img.full{display:block;border-radius:24px}
 .cw{display:inline-block}
 .sec.conclusion .cl,.sec.conclusion .cta{max-width:650px;margin-right:100px}
 .sec.conclusion .cl{font-size:38px}
+
+.ilabel.bl{bottom:34px;left:36px}.ilabel.br{bottom:34px;right:36px}.ilabel.tl{top:34px;left:36px}.ilabel.tr{top:34px;right:36px}
+.balab{white-space:nowrap;font-size:28px}

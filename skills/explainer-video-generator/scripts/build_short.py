@@ -18,7 +18,7 @@ spec.json (paths are relative to the spec file):
   ]
 }
 Optional: "logo_svg": "<path .../>" drawn on a 100x100 accent circle (default: first letter of brand); "hi": caption highlight colour.
-IMG = {"src": "img.png", "crop": {"x":0,"y":0,"w":300,"h":300,"iw":1100}, "label": "رسم توضيحي", "pins": [{"x":.5,"y":.3,"text":"..."}]}
+IMG = {"src": "img.png", "crop": {"x":0,"y":0,"w":300,"h":300,"iw":1100}, "label": "رسم توضيحي", "label_pos": "bl|br|tl|tr", "pins": [{"x":.5,"y":.3,"text":"..."}]}
 Captions: list of strings (spread evenly over the section) or {"t": seconds-from-section-start, "text": "..."}.
 """
 import html, json, os, shutil, sys
@@ -63,9 +63,9 @@ class Build:
             inner = f'<img class="full" src="{src}" style="max-width:{box_w}px{mh}">'
         pins = ''
         for k, p in enumerate(v.get('pins', [])):
-            pins += (f'<div class="pin" id="{i}p{k}" style="left:{p["x"]*100}%;top:{p["y"]*100}%">'
+            pins += (f'<div class="pin" id="{i}p{k}" style="right:{R((1 - p["x"]) * 100)}%;top:{p["y"]*100}%">'
                      f'<span class="dot"></span><span class="pl">{E(p["text"])}</span></div>')
-        lab = f'<div class="ilabel">{E(v["label"])}</div>' if v.get('label') else ''
+        lab = f'<div class="ilabel {v.get("label_pos", "bl")}">{E(v["label"])}</div>' if v.get('label') else ''
         return i, f'<div class="frame" id="{i}"><div class="pinbox">{inner}{pins}</div>{lab}</div>', len(v.get('pins', []))
 
     def pop(self, sel, at, y=60, dur=0.55, scale=None):
@@ -154,7 +154,7 @@ class Build:
         h += '<div class="ba">'
         for k, key in enumerate(('before', 'after')):
             if not s.get(key): continue
-            i, im, _ = self.img(s[key], 300, 330)
+            i, im, _ = self.img(s[key], 280, 300)
             lab = s.get(f'{key}_label', 'قبل' if key == 'before' else 'بعد')
             h += f'<div class="bacell" id="{sid}{key}">{im}<div class="balab {key}">{E(lab)}</div></div>'
             self.pop(f'#{sid}{key}', a + 0.8 + k * (b - a) * 0.38, 80, 0.6, 0.85)
