@@ -20,7 +20,7 @@ Design and render professional vertical explainer videos (Shorts/Reels style): m
 
 ## Workflow (outline first, then stage by stage)
 1. **Outline:** from the user's topic or lesson, write the 5 sections. For each, give a title, the on-screen text, 2–3 caption lines and a duration (total 30–60 s). Show the outline and wait for approval, unless the user says "do it all at once".
-2. **Spec:** write `spec.json` (format documented at the top of `scripts/build_short.py`; worked example: `examples/makeup-lesson-1.1.json`).
+2. **Spec:** write `spec.json` (format documented at the top of `scripts/build_short.py`; worked examples: `examples/makeup-lesson-1.1.json` and `examples/noor/spec.json`, whose illustrations are drawn by `examples/noor/draw_images.py`).
    - Only use facts the user gave or that you verified; numbers in dials must be true.
    - Images: use the user's own assets or drawn diagrams. If an image is a drawing, mark it with `"label": "رسم توضيحي"`.
 3. **Build:** `python3 scripts/build_short.py spec.json out --gsap node_modules/gsap/dist/gsap.min.js`
@@ -32,7 +32,7 @@ Setup: Node ≥ 22, FFmpeg, then `npm i hyperframes gsap@3`. Run `npx hyperframe
 
 ## Design rules
 - **Safe zone** (all platforms): keep text in y 360–1248 px and x 130–780 px in the lower half. Captions sit just above y 1248, and the bottom ~670 px stays clear for platform UI.
-- **Readability:** text ≥ 28 px; one idea per section, with each caption line under 8 words.
+- **Readability:** text ≥ 28 px; one idea per section, with each caption line under 8 words. Keep hook questions ≤ 18 characters, timeline titles and dial values short (dial labels ≤ 3 words), and conclusion lines ≤ 30 characters, or they wrap and collide with captions. Always check the snapshots.
 - **Language:** captions and on-screen text in the requested language and dialect (Moroccan Darija, MSA…), with `dir` set to rtl for Arabic.
 - **Brand:** set `accent`, `bg` and `ink` in the spec. The font is Readex Pro (OFL), bundled in `assets/fonts`.
 

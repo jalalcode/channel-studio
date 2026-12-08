@@ -17,6 +17,7 @@ spec.json (paths are relative to the spec file):
     {"type": "conclusion", "dur": 8, "lines": ["..."], "cta": "...", "captions": [...]}
   ]
 }
+Optional: "logo_svg": "<path .../>" drawn on a 100x100 accent circle (default: first letter of brand); "hi": caption highlight colour.
 IMG = {"src": "img.png", "crop": {"x":0,"y":0,"w":300,"h":300,"iw":1100}, "label": "رسم توضيحي", "pins": [{"x":.5,"y":.3,"text":"..."}]}
 Captions: list of strings (spread evenly over the section) or {"t": seconds-from-section-start, "text": "..."}.
 """
@@ -100,10 +101,11 @@ class Build:
         if s.get('kicker'):
             h += f'<div class="kicker" id="{sid}k">{E(s["kicker"])}</div>'; self.pop(f'#{sid}k', a + 0.1)
         q = s['question'].split()
-        h += '<h1 class="q">' + ' '.join(f'<span id="{sid}q{k}">{E(w)}</span>' for k, w in enumerate(q)) + '</h1>'
+        L = len(s['question']); fs = 112 if L <= 12 else 92 if L <= 18 else 76
+        h += f'<h1 class="q" style="font-size:{fs}px">' + ' '.join(f'<span id="{sid}q{k}">{E(w)}</span>' for k, w in enumerate(q)) + '</h1>'
         for k in range(len(q)): self.pop(f'#{sid}q{k}', a + 0.3 + k * 0.18, 80, 0.5, 0.6)
         if s.get('image'):
-            i, im, _ = self.img(s['image'], 560, 420)
+            i, im, _ = self.img(s['image'], 520, 360)
             h += f'<div class="stage">{im}'
             if s.get('stamp'):
                 h += f'<div class="stamp" id="{sid}st">{E(s["stamp"])}</div>'
@@ -140,7 +142,7 @@ class Build:
             t = a + 1.0 + k * 0.9 + (0.8 if s.get('image') else 0)
             h += (f'<div class="dial" id="{sid}d{k}"><svg viewBox="0 0 200 200"><circle class="bgc" cx="100" cy="100" r="80"/>'
                   f'<circle class="fgc" id="{sid}r{k}" cx="100" cy="100" r="80" stroke-dasharray="{R(C)}" stroke-dashoffset="{R(C)}"/></svg>'
-                  f'<div class="dv">{E(str(st["value"]))}</div><div class="dl">{E(st["label"])}</div></div>')
+                  f'<div class="dv" style="font-size:{[70, 70, 70, 56, 46][min(4, len(str(st["value"])))]}px">{E(str(st["value"]))}</div><div class="dl">{E(st["label"])}</div></div>')
             self.pop(f'#{sid}d{k}', t, 40, 0.5, 0.6)
             self.tw.append(f'tl.fromTo("#{sid}r{k}",{{strokeDashoffset:{R(C)}}},{{strokeDashoffset:{R(C * (1 - st.get("pct", 100) / 100))},duration:1.1,ease:"power2.out"}},{R(t + 0.2)});')
         return h + '</div>'
@@ -189,7 +191,7 @@ class Build:
             shutil.copy(os.path.join(self.base, sp['audio']), os.path.join(self.out, 'assets/voice.wav'))
             audio = f'<audio id="voice" src="assets/voice.wav" data-start="0" data-duration="{D}"></audio>'
         css = open(os.path.join(HERE, 'short.css'), encoding='utf-8').read()
-        css = css.replace('$ACCENT', sp.get('accent', '#b0306a')).replace('$BG', sp.get('bg', '#fffaf6')).replace('$INK', sp.get('ink', '#3b2a2a'))
+        css = css.replace('#ffd1e1', sp.get('hi', '#ffd1e1')).replace('$ACCENT', sp.get('accent', '#b0306a')).replace('$BG', sp.get('bg', '#fffaf6')).replace('$INK', sp.get('ink', '#3b2a2a'))
         doc = f'''<!DOCTYPE html>
 <html lang="{sp.get('lang', 'ar')}" dir="{sp.get('dir', 'rtl')}"><head><meta charset="utf-8">
 <style>{css}</style><script src="assets/gsap.min.js"></script></head><body>
@@ -200,7 +202,7 @@ class Build:
 <div id="bar"><div id="barf"></div></div>
 {audio}
 <svg width="0" height="0" style="position:absolute"><defs><symbol id="logo" viewBox="0 0 100 100"><circle cx="50" cy="50" r="48" fill="{sp.get('accent', '#b0306a')}"/>
-<path d="M22 58 Q36 44 50 54 Q64 44 78 58 Q64 74 50 70 Q36 74 22 58Z" fill="#fff"/><circle cx="50" cy="28" r="6" fill="#ffd1e1"/></symbol></defs></svg>
+{sp.get('logo_svg') or f'<text x="50" y="66" font-size="46" font-weight="700" fill="#fff" text-anchor="middle" font-family="Readex">{E(sp.get("brand", "?")[:1])}</text>'}</symbol></defs></svg>
 <script>
 const tl = gsap.timeline({{ paused: true }});
 tl.fromTo("#barf",{{scaleX:0}},{{scaleX:1,duration:{D},ease:"none"}},0);
