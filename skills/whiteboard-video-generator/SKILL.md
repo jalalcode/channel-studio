@@ -28,9 +28,24 @@ When generating videos using the video generation tool:
 - **Aspect Ratio:** Specify 16:9 for YouTube tutorials or 9:16 for Shorts/Reels based on user request (default to 16:9 for educational lessons unless vertical is requested).
 - **Language:** Ensure any written labels or narration match the requested language (e.g., Arabic).
 
+## Drawing style (required)
+
+- Illustrations are **colourful and detailed**, like a professional whiteboard explainer: black ink outlines with marker colouring and light shading (for example a shopping cart full of bread, milk, apples and bananas; a money stack with wings; a balance scale with banknotes and bread). Plain stick figures and bare line diagrams are not enough.
+- Each chapter has one or two main illustrations; arrows, price tags, charts and Arabic labels are drawn on top as marker strokes and text items.
+- Illustrations appear the way a hand draws them: a pencil sketch first, traced by the hand, then the colour fills in (the `image` item in the spec does this automatically).
+
+## Getting the illustrations
+
+1. Generate one PNG per illustration with an image tool (Gemini, ChatGPT, or any image model available in the session), square or 4:3, using this prompt template:
+   `hand-drawn whiteboard marker illustration of <subject>, black ink outlines, colored with markers, light shading, detailed, isolated on a plain white background, no text, no letters`
+   Ask for no text: image models garble Arabic. All Arabic labels are added as `text` items.
+2. If the user supplies their own drawings or an AI video they made, ask before reusing them, then crop the illustrations from them.
+3. Fallback with no image tool: run an open model locally (for example `stabilityai/sd-turbo` with diffusers). This is slow without a GPU, so say so before starting.
+4. Save the PNGs next to `spec.json` and add them as `image` items (`x`, `y`, `w` in board units). The white background is removed automatically.
+
 ## Production notes (this setup)
 
-- Outline first: show the hook, the 3-4 chapters with the drawing planned for each, and the takeaway, then wait for approval before rendering, unless the user says "do it all at once".
+- Outline first: show the hook, the 3-4 chapters with the illustration planned for each (and its image prompt), and the takeaway, then wait for approval before rendering, unless the user says "do it all at once".
 - Local renderer: `python3 scripts/build_whiteboard.py spec.json outdir --gsap <node_modules/gsap/dist>`, then `npx hyperframes check`, `snapshot` and `render` in outdir. The spec format is documented at the top of the script, and `examples/inflation/spec.json` is a complete 30 s example (board of four chapters, camera moves, a final zoom-out).
 - If no AI video-generation tool is available, render locally with HyperFrames: draw each sketch as SVG line art (black strokes, with blue, red and yellow marker highlights) on a white board. Reveal every path with a `stroke-dashoffset` tween on the paused GSAP timeline, and move a hand-with-marker image along the stroke being drawn. Pan or zoom the camera to each new chapter, then zoom out to the full board for the summary.
 - The hand is a photographed hand with a black marker (`assets/hand.png`, cut out of the user's own reference video), moved so the marker tip follows each stroke. To use another hand, give `hand_image` (transparent PNG, entering from the bottom right) and `hand_tip` in the spec.

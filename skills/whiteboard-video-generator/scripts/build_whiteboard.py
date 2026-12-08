@@ -13,6 +13,9 @@ spec.json:
       circle: [cx, cy, r]
       gear: [cx, cy, r, teeth]
       text: "...", x, y, size, anchor (start|middle|end), dir (rtl|ltr), weight
+      image: "file.png", x, y, w (h optional): a colour illustration on a white background.
+             It appears as a pencil sketch drawn by the hand (sketch: share of d, default 0.62),
+             then the colour is filled in. Never put Arabic text inside images: use text items.
     common: color, width (stroke), fill (colour faded in after the stroke)
   captions: [{t, d, text}]
   hand: true (default) shows a hand holding the marker that follows each stroke
@@ -39,6 +42,28 @@ def gear_d(cx, cy, r, n):
             pts.append((cx + rad * math.cos(a), cy + rad * math.sin(a)))
     pts.append(pts[0])
     return 'M' + ' L'.join(f'{x:.1f} {y:.1f}' for x, y in pts)
+
+
+def prep_image(src, dst_color, dst_lines):
+    """Colour layer (white made transparent) and a pencil line-art layer of an illustration."""
+    import numpy as np
+    from PIL import Image
+    im = np.asarray(Image.open(src).convert('RGB')).astype(float)
+    border = np.concatenate([im[0], im[-1], im[:, 0], im[:, -1]])
+    bg = np.median(border, 0)
+    im = np.clip(im * (255.0 / np.maximum(bg, 1)), 0, 255)          # background -> pure white
+    mn = im.min(2)
+    a = np.clip((250 - mn) / 45.0, 0, 1)
+    Image.fromarray(np.dstack([im, a * 255]).astype(np.uint8)).save(dst_color)
+    g = im @ [0.299, 0.587, 0.114]
+    gx = np.zeros_like(g); gy = np.zeros_like(g)
+    gx[:, 1:-1] = g[:, 2:] - g[:, :-2]; gy[1:-1] = g[2:] - g[:-2]
+    edge = np.clip((np.hypot(gx, gy) - 25) / 60.0, 0, 1)
+    dark = np.clip((120 - g) / 70.0, 0, 1)
+    la = np.maximum(edge * 0.85, dark)
+    lines = np.zeros(im.shape[:2] + (4,)); lines[..., :3] = 34; lines[..., 3] = la * 255
+    Image.fromarray(lines.astype(np.uint8)).save(dst_lines)
+    return im.shape[1], im.shape[0]
 
 
 def ends(d):
@@ -81,7 +106,7 @@ def build(spec_path, out, gsapdir):
     for f in ('gsap.min.js', 'MotionPathPlugin.min.js'):
         shutil.copy(os.path.join(gsapdir, f), os.path.join(out, 'assets', f))
 
-    svg, defs, js = [], [], []
+    svg, defs, js, pics = [], [], [], []
     hand = S.get('hand', True)
     # photo hand (PNG with transparency) if available, else the drawn SVG hand
     himg = S.get('hand_image', os.path.join(HERE, '..', 'assets', 'hand.png'))
@@ -115,6 +140,31 @@ def build(spec_path, out, gsapdir):
     for i, it in enumerate(S['items']):
         iid, t, d = f'i{i}', it['t'], it['d']
         col, sw = it.get('color', '#1b1b1b'), it.get('width', 8)
+        if 'image' in it:
+            src = it['image'] if os.path.isabs(it['image']) else os.path.join(os.path.dirname(os.path.abspath(spec_path)), it['image'])
+            ca, la = f'assets/img{i}_c.png', f'assets/img{i}_l.png'
+            iw, ih = prep_image(src, os.path.join(out, ca), os.path.join(out, la))
+            x0, y0, w = it['x'], it['y'], it['w']
+            h = it.get('h', w * ih / iw)
+            d1 = d * it.get('sketch', 0.62); d2 = d - d1
+            defs.append(f'<clipPath id="cl{iid}"><rect id="rl{iid}" x="{x0}" y="{y0}" width="0" height="{h}"/></clipPath>'
+                        f'<clipPath id="cc{iid}"><rect id="rc{iid}" x="{x0 + w}" y="{y0}" width="0" height="{h}"/></clipPath>')
+            pics.append(f'<image href="{ca}" x="{x0}" y="{y0}" width="{w}" height="{h}" clip-path="url(#cc{iid})" preserveAspectRatio="none"/>'
+                        f'<image href="{la}" x="{x0}" y="{y0}" width="{w}" height="{h}" clip-path="url(#cl{iid})" preserveAspectRatio="none" opacity="0.9"/>')
+            js.append(f'tl.to("#rl{iid}",{{attr:{{width:{w}}},duration:{d1:.2f},ease:"none"}},{t});')
+            js.append(f'tl.to("#rc{iid}",{{attr:{{x:{x0},width:{w}}},duration:{d2:.2f},ease:"none"}},{t + d1:.2f});')
+            n = max(4, int(w / 80)); m = max(3, int(w / 160))
+            zz = [(x0 + w * k / n, y0 + h * (0.12 if k % 2 == 0 else 0.88)) for k in range(n + 1)]
+            back = [(x0 + w * (1 - k / m), y0 + h * (0.2 if k % 2 == 0 else 0.8)) for k in range(m + 1)]
+            for nm, pts in (('za', zz), ('zb', back)):
+                svg.append(f'<path id="{nm}{iid}" d="M' + ' L'.join(f'{a:.0f} {b:.0f}' for a, b in pts) + '" fill="none" stroke="none"/>')
+            hop((round(zz[0][0]), round(zz[0][1])), t)
+            if hand:
+                js.append(f'tl.to("#hand",{{motionPath:{{path:"#za{iid}"}},duration:{d1:.2f},ease:"none",immediateRender:false}},{t});')
+                js.append(f'tl.fromTo("#hand",{{x:{zz[-1][0]:.0f},y:{zz[-1][1]:.0f}}},{{x:{back[0][0]:.0f},y:{back[0][1]:.0f},duration:0.01,immediateRender:false}},{t + d1:.2f});')
+                js.append(f'tl.to("#hand",{{motionPath:{{path:"#zb{iid}"}},duration:{d2 - 0.02:.2f},ease:"none",immediateRender:false}},{t + d1 + 0.02:.2f});')
+                pos = (round(back[-1][0]), round(back[-1][1])); busy = t + d
+            continue
         if 'text' in it:
             size, x, y = it.get('size', 60), it['x'], it['y']
             anchor, rtl = it.get('anchor', 'middle'), it.get('dir', 'rtl') == 'rtl'
@@ -194,7 +244,7 @@ body{{width:{W}px;height:{H}px;overflow:hidden;background:#fdfdfb;font-family:Re
 <svg width="{BW}" height="{BH}" viewBox="0 0 {BW} {BH}" xmlns="http://www.w3.org/2000/svg">
 <defs><filter id="rough" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency="0.018" numOctaves="2" seed="7"/>
 <feDisplacementMap in="SourceGraphic" scale="5"/></filter><filter id="hshadow" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="-14" dy="12" stdDeviation="10" flood-color="#000" flood-opacity="0.16"/></filter>{"".join(defs)}</defs>
-<g filter="url(#rough)">{"".join(svg)}</g>
+{"".join(pics)}<g filter="url(#rough)">{"".join(svg)}</g>
 {hand_svg if hand else ""}
 </svg></div></div>
 {"".join(caps)}
