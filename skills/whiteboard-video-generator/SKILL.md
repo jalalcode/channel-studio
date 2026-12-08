@@ -31,6 +31,7 @@ When generating videos using the video generation tool:
 ## Production notes (this setup)
 
 - Outline first: show the hook, the 3-4 chapters with the drawing planned for each, and the takeaway, then wait for approval before rendering, unless the user says "do it all at once".
+- Local renderer: `python3 scripts/build_whiteboard.py spec.json outdir --gsap <node_modules/gsap/dist>`, then `npx hyperframes check`, `snapshot` and `render` in outdir. The spec format is documented at the top of the script, and `examples/inflation/spec.json` is a complete 30 s example (board of four chapters, camera moves, a final zoom-out).
 - If no AI video-generation tool is available, render locally with HyperFrames: draw each sketch as SVG line art (black strokes, with blue, red and yellow marker highlights) on a white board. Reveal every path with a `stroke-dashoffset` tween on the paused GSAP timeline, and move a hand-with-marker image along the stroke being drawn. Pan or zoom the camera to each new chapter, then zoom out to the full board for the summary.
 - 16:9 (1920x1080) by default; 9:16 only when asked. For vertical output, keep text inside the safe zones listed in `../explainer-video-generator/SKILL.md`.
 - Arabic labels: set `direction="rtl"` on SVG text and use a font with Arabic glyphs (Tajawal, Cairo, Noto). Keep labels to 1-3 words; the narration carries the rest.
