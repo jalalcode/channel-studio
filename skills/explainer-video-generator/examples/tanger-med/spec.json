@@ -15,16 +15,15 @@
    "kicker": "قدّام مضيق جبل طارق",
    "question": "شكون هاد المرسى؟",
    "image": {
-    "src": "map.png",
+    "src": "map_v.png",
     "label": "رسم توضيحي",
     "pins": [
      {
-      "x": 0.578,
-      "y": 0.518,
+      "x": 0.6,
+      "y": 0.513,
       "text": "طنجة المتوسط"
      }
-    ],
-    "label_pos": "br"
+    ]
    },
    "stamp": "?",
    "captions": [
@@ -61,16 +60,15 @@
    "dur": 11,
    "title": "المرسى بالأرقام",
    "image": {
-    "src": "map.png",
+    "src": "map_v.png",
     "label": "رسم توضيحي",
     "pins": [
      {
-      "x": 0.578,
-      "y": 0.518,
+      "x": 0.6,
+      "y": 0.513,
       "text": "طنجة المتوسط"
      }
-    ],
-    "label_pos": "br"
+    ]
    },
    "stats": [
     {
@@ -101,14 +99,12 @@
    "name": "قبل وبعد",
    "role": "التوسعة الكبيرة",
    "before": {
-    "src": "then.png",
-    "label": "رسم توضيحي",
-    "label_pos": "tr"
+    "src": "then_v.png",
+    "label": "رسم توضيحي"
    },
    "after": {
-    "src": "now.png",
-    "label": "رسم توضيحي",
-    "label_pos": "tr"
+    "src": "now_v.png",
+    "label": "رسم توضيحي"
    },
    "before_label": "2007: محطة وحدة",
    "after_label": "اليوم: 4 محطات",

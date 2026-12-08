@@ -18,6 +18,7 @@ spec.json (paths are relative to the spec file):
   ]
 }
 Optional: "logo_svg": "<path .../>" drawn on a 100x100 accent circle (default: first letter of brand); "hi": caption highlight colour.
+Portrait images (h/w >= 1.3, ideally 1080x1920) fill the whole screen with pins in place; others are large cards ("fit": "full"|"card" forces either).
 IMG = {"src": "img.png", "crop": {"x":0,"y":0,"w":300,"h":300,"iw":1100}, "label": "رسم توضيحي", "label_pos": "bl|br|tl|tr", "pins": [{"x":.5,"y":.3,"text":"..."}]}
 Captions: list of strings (spread evenly over the section) or {"t": seconds-from-section-start, "text": "..."}.
 """
@@ -68,6 +69,40 @@ class Build:
         lab = f'<div class="ilabel {v.get("label_pos", "bl")}">{E(v["label"])}</div>' if v.get('label') else ''
         return i, f'<div class="frame" id="{i}"><div class="pinbox">{inner}{pins}</div>{lab}</div>', len(v.get('pins', []))
 
+    def size(self, src):
+        import struct
+        with open(os.path.join(self.base, src), 'rb') as f:
+            head = f.read(24)
+        if head[:8] == b'\x89PNG\r\n\x1a\n':
+            return struct.unpack('>II', head[16:24])
+        return None
+
+    def is_full(self, v):
+        """Portrait drawings (h/w >= 1.3) fill the whole phone screen; others become large cards."""
+        if v.get('crop') or v.get('fit') == 'card': return False
+        if v.get('fit') == 'full': return True
+        wh = self.size(v['src'])
+        return bool(wh) and wh[1] / wh[0] >= 1.3
+
+    def bg(self, v, a, b, fade_at=None):
+        """Full-screen illustration (object-fit: cover, slow push-in), pins in screen pixels."""
+        src = self.asset(v['src']); i = self.uid('bg'); self.last_bg = i
+        w, h = self.size(v['src']); sc = max(W / w, H / h)
+        iw, ih = w * sc, h * sc; ox, oy = (W - iw) / 2, (H - ih) / 2
+        pins = ''
+        for k, p in enumerate(v.get('pins', [])):
+            x, y = ox + p['x'] * iw, oy + p['y'] * ih
+            pins += (f'<div class="pin" id="{i}p{k}" style="right:{R(W - x)}px;top:{R(y)}px">'
+                     f'<span class="dot"></span><span class="pl">{E(p["text"])}</span></div>')
+            self.pop(f'#{i}p{k}', (fade_at or a) + 0.9 + k * 0.25, 0, 0.35, 0.3)
+        lab = f'<div class="blabel">{E(v["label"])}</div>' if v.get('label') else ''
+        html_ = (f'<div class="bgimg" id="{i}"><img src="{src}" id="{i}i" style="width:{R(iw)}px;height:{R(ih)}px;left:{R(ox)}px;top:{R(oy)}px">'
+                 f'</div><div class="bgfx" id="{i}x">{pins}{lab}</div>')
+        t0 = fade_at if fade_at is not None else a
+        self.tw.append(f'tl.fromTo("#{i},#{i}x",{{opacity:0}},{{opacity:1,duration:0.6}},{R(t0)});')
+        self.tw.append(f'tl.fromTo("#{i}i",{{scale:1.12}},{{scale:1,duration:{R(b - t0)},ease:"none"}},{R(t0)});')
+        return html_
+
     def pop(self, sel, at, y=60, dur=0.55, scale=None):
         frm = f'opacity:0,y:{y}' + (f',scale:{scale}' if scale else '')
         to = 'opacity:1,y:0' + (',scale:1' if scale else '')
@@ -104,13 +139,15 @@ class Build:
         L = len(s['question']); fs = 112 if L <= 12 else 92 if L <= 18 else 76
         h += f'<h1 class="q" style="font-size:{fs}px">' + ' '.join(f'<span id="{sid}q{k}">{E(w)}</span>' for k, w in enumerate(q)) + '</h1>'
         for k in range(len(q)): self.pop(f'#{sid}q{k}', a + 0.3 + k * 0.18, 80, 0.5, 0.6)
+        stamp = ''
+        if s.get('stamp'):
+            stamp = f'<div class="stamp" id="{sid}st">{E(s["stamp"])}</div>'
+            self.tw.append(f'tl.fromTo("#{sid}st",{{opacity:0,scale:3,rotation:-30}},{{opacity:1,scale:1,rotation:-12,duration:0.35,ease:"power4.in"}},{R(a + 2.2)});')
+        if s.get('image') and self.is_full(s['image']):
+            return self.bg(s['image'], a, b) + h + f'<div class="stampfull">{stamp}</div>'
         if s.get('image'):
-            i, im, _ = self.img(s['image'], 520, 360)
-            h += f'<div class="stage">{im}'
-            if s.get('stamp'):
-                h += f'<div class="stamp" id="{sid}st">{E(s["stamp"])}</div>'
-                self.tw.append(f'tl.fromTo("#{sid}st",{{opacity:0,scale:3,rotation:-30}},{{opacity:1,scale:1,rotation:-12,duration:0.35,ease:"power4.in"}},{R(a + 2.2)});')
-            h += '</div>'
+            i, im, _ = self.img(s['image'], 940, 700)
+            h += f'<div class="stage">{im}{stamp}</div>'
             self.tw.append(f'tl.fromTo("#{i}",{{opacity:0,scale:1.25}},{{opacity:1,scale:1,duration:1.2,ease:"power2.out"}},{R(a + 0.2)});')
             self.tw.append(f'tl.to("#{i}",{{scale:1.06,duration:{R(b - a - 1.4)},ease:"none"}},{R(a + 1.4)});')
         return h
@@ -131,8 +168,10 @@ class Build:
 
     def stats(self, s, a, b, sid):
         h = f'<h2 id="{sid}t">{E(s["title"])}</h2>'; self.pop(f'#{sid}t', a + 0.1)
-        if s.get('image'):
-            i, im, npins = self.img(s['image'], 560, 250)
+        if s.get('image') and self.is_full(s['image']):
+            h = self.bg(s['image'], a, b) + h
+        elif s.get('image'):
+            i, im, npins = self.img(s['image'], 940, 420)
             h += f'<div class="stage small">{im}</div>'
             self.tw.append(f'tl.fromTo("#{i}",{{opacity:0,y:40}},{{opacity:1,y:0,duration:0.6}},{R(a + 0.3)});')
             for k in range(npins): self.pop(f'#{i}p{k}', a + 0.9 + k * 0.25, 0, 0.35, 0.3)
@@ -151,10 +190,27 @@ class Build:
         h = (f'<div class="who" id="{sid}w"><div class="name">{E(s["name"])}</div>'
              + (f'<div class="role">{E(s["role"])}</div>' if s.get('role') else '') + '</div>')
         self.pop(f'#{sid}w', a + 0.1)
+        imgs = [s[k] for k in ('before', 'after') if s.get(k)]
+        if imgs and all(self.is_full(v) for v in imgs):
+            caps = s.get('captions', [])   # switch to "after" with the 2nd caption line
+            mid = a + 0.2 + (b - a - 0.2) / len(caps) if len(caps) >= 2 and isinstance(caps[1], str) else a + (b - a) * 0.4
+            layers = ''
+            for k, key in enumerate(('before', 'after')):
+                if not s.get(key): continue
+                layers += self.bg(s[key], a, b, fade_at=(a if k == 0 else mid))
+                if k == 0 and s.get('after'):
+                    self.tw.append(f'tl.to("#{self.last_bg}x",{{opacity:0,duration:0.3}},{R(mid)});')
+                lab = s.get(f'{key}_label', 'قبل' if key == 'before' else 'بعد')
+                h += f'<div class="bigtag {key}" id="{sid}{key}">{E(lab)}</div>'
+                self.pop(f'#{sid}{key}', (a + 0.6) if k == 0 else mid + 0.3, 60, 0.5, 0.7)
+                if k == 0 and s.get('after'): self.tw.append(f'tl.to("#{sid}{key}",{{opacity:0,duration:0.3}},{R(mid)});')
+            if s.get('note'):
+                h += f'<div class="note" id="{sid}n">{E(s["note"])}</div>'; self.pop(f'#{sid}n', a + (b - a) * 0.72)
+            return layers + h
         h += '<div class="ba">'
         for k, key in enumerate(('before', 'after')):
             if not s.get(key): continue
-            i, im, _ = self.img(s[key], 280, 300)
+            i, im, _ = self.img(s[key], 300, 520)
             lab = s.get(f'{key}_label', 'قبل' if key == 'before' else 'بعد')
             h += f'<div class="bacell" id="{sid}{key}">{im}<div class="balab {key}">{E(lab)}</div></div>'
             self.pop(f'#{sid}{key}', a + 0.8 + k * (b - a) * 0.38, 80, 0.6, 0.85)

@@ -23,6 +23,7 @@ Design and render professional vertical explainer videos (Shorts/Reels style): m
 2. **Spec:** write `spec.json` (format documented at the top of `scripts/build_short.py`; worked examples: `examples/makeup-lesson-1.1.json` and `examples/noor/spec.json` and `examples/tanger-med/spec.json` (Moroccan Darija, map pins); each has a `draw_images.py` for its illustrations).
    - Only use facts the user gave or that you verified; numbers in dials must be true.
    - Images: use the user's own assets or drawn diagrams. If an image is a drawing, mark it with `"label": "رسم توضيحي"`.
+   - **Illustrations are phone-size:** draw them portrait at 1080×1920, and they fill the whole screen behind the text (cover plus a slow push-in). Keep the main subject in y 700–1100. Put no drawn text in the title column (x 130–880, y 290–1260). Put labels at x > 900 or use `pins`. Landscape or cropped images fall back to large cards.
 3. **Build:** `python3 scripts/build_short.py spec.json out --gsap node_modules/gsap/dist/gsap.min.js`
 4. **Verify:** `cd out && npx hyperframes check`, which must show 0 errors and no `outside_safe_zone`. Then run `npx hyperframes snapshot --at ...` and look at the stills.
 5. **Render:** `npx hyperframes render -o short.mp4 -w 4` produces 1080×1920 at 30 fps.
