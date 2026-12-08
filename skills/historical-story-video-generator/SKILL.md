@@ -28,6 +28,7 @@ A specialized skill for conceptualizing, scripting, and generating vertical shor
 ## Production notes (this setup)
 
 - Outline first: show the hook, the story beats and the closing line, then wait for approval before generating, unless the user says "do it all at once".
+- With clips the user generated (Gemini/Veo, 8 s each, 9:16): give them one English prompt per scene, then join the clips with `python3 scripts/assemble_story.py story.json outdir --gsap <gsap.min.js>` and render with HyperFrames. It adds the title, Arabic captions with a gold highlighted word, the «مشهد تمثيلي» badge, crossfades, a slow push-in and an end card, and keeps each clip's own sound. See `examples/lighthouse/story.json`.
 - If no AI video-generation tool is available, render the story locally as a vertical HyperFrames video. Reuse `../explainer-video-generator/scripts/build_short.py` (the `hook` and `figure` sections plus captions), or use the `history-drama-video` skill when drawn characters and voiced dialogue are wanted.
 - Facts, dates and names must be verified. Mark drawn or AI-made scenes as illustrations ("رسم توضيحي" / "مشهد تمثيلي"), and never present them as real historical images.
 - Platform setup for ChatGPT, Gemini and Qwen: see `../explainer-video-generator/platforms/README.md`, which applies the same way.
