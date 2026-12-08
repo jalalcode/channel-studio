@@ -32,12 +32,15 @@ def build(spec_path, out, gsap):
         shutil.copy(src, os.path.join(out, name))
         d = sc['dur']
         vol = sc.get('volume', 1)
-        els.append(f'<div class="clip scene" id="sc{k}" data-start="{t:.2f}" data-duration="{d:.2f}">'
+        els.append(f'<div class="scene" id="sc{k}">'
                    f'<video id="v{k}" src="{name}" data-start="{t:.2f}" data-duration="{d:.2f}" '
                    f'data-media-start="{sc.get("start", 0)}" data-volume="{vol}" data-fade-in="{xf}" data-fade-out="{xf}" '
                    f'data-has-audio="true" playsinline></video></div>')
         if k:
             js.append(f'tl.fromTo("#sc{k}",{{opacity:0}},{{opacity:1,duration:{xf},ease:"none"}},{t:.2f});')
+        else:
+            js.append('tl.set("#sc0",{opacity:1},0);')
+        js.append(f'tl.set("#sc{k}",{{opacity:0}},{t + d:.2f});')
         js.append(f'tl.fromTo("#v{k}",{{scale:1.0}},{{scale:1.07,duration:{d:.2f},ease:"none"}},{t:.2f});')
         if sc.get('text'):
             words = sc['text'].split()
@@ -80,7 +83,7 @@ def build(spec_path, out, gsap):
 body{{width:1080px;height:1920px;overflow:hidden;background:#000;font-family:Readex,sans-serif;color:#fff}}
 #root{{position:relative;width:1080px;height:1920px;overflow:hidden;background:#000}}
 .clip{{position:absolute;inset:0}}
-.scene{{overflow:hidden}}
+.scene{{position:absolute;inset:0;overflow:hidden;opacity:0}}
 .scene video{{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}}
 .scene::after{{content:"";position:absolute;inset:0;background:linear-gradient(to bottom,#0008 0%,#0000 22%,#0000 55%,#000b 100%)}}
 .cap{{display:flex;align-items:flex-end;justify-content:center;padding:0 150px 720px 130px;z-index:5}}
