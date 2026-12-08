@@ -1,0 +1,38 @@
+---
+name: whiteboard-video-generator
+description: Create and script educational whiteboard animation videos featuring hand-drawn sketches, marker illustrations, step-by-step diagrams, and clear voiceover narration. Use when the user asks to create, script, or generate whiteboard videos, doodle explainers, or hand-drawn educational lessons.
+---
+
+# Whiteboard Video Generator
+
+A specialized skill for structuring, scripting, and generating educational whiteboard animation videos (doodle explainers) that break down complex concepts using hand-drawn illustrations on a clean white background.
+
+## When to Use
+
+- Creating educational lessons, concept breakdowns, scientific explanations, or business summaries in whiteboard animation style.
+- Generating video prompts featuring hand-drawn sketches, marker strokes, arrows, diagrams, and clean studio whiteboard aesthetics.
+
+## Video Structure Framework
+
+1. **Hook (المقدمة الجاذبة):** Open with a relatable problem or core question illustrated by a simple hand-drawn character or symbol.
+2. **Core Concept Breakdown (تفكيك الفكرة):** Divide the explanation into 3 to 4 visual chapters, where each point builds on the previous sketch.
+3. **Visual Metaphors & Diagrams (الرسوم التوضيحية):** Use flowcharts, balance scales, lightbulbs, gears, and connecting arrows to make abstract ideas concrete.
+4. **Summary & Takeaway (الخلاصة):** Zoom out to show the complete whiteboard canvas with all connected elements and a final actionable takeaway.
+
+## Prompt Engineering Guidelines for Video Generation
+
+When generating videos using the video generation tool:
+
+- **Visual Style:** Clean pure white background, realistic hand holding a black marker drawing fast smooth sketches, colorful marker highlights (blue, red, yellow) for emphasis, crisp line art.
+- **Camera & Motion:** Top-down or straight-on flat camera view, smooth pan across the whiteboard canvas as new drawings appear, dynamic stop-motion doodle animation feel.
+- **Aspect Ratio:** Specify 16:9 for YouTube tutorials or 9:16 for Shorts/Reels based on user request (default to 16:9 for educational lessons unless vertical is requested).
+- **Language:** Ensure any written labels or narration match the requested language (e.g., Arabic).
+
+## Production notes (this setup)
+
+- Outline first: show the hook, the 3-4 chapters with the drawing planned for each, and the takeaway, then wait for approval before rendering, unless the user says "do it all at once".
+- If no AI video-generation tool is available, render locally with HyperFrames: draw each sketch as SVG line art (black strokes, with blue, red and yellow marker highlights) on a white board. Reveal every path with a `stroke-dashoffset` tween on the paused GSAP timeline, and move a hand-with-marker image along the stroke being drawn. Pan or zoom the camera to each new chapter, then zoom out to the full board for the summary.
+- 16:9 (1920x1080) by default; 9:16 only when asked. For vertical output, keep text inside the safe zones listed in `../explainer-video-generator/SKILL.md`.
+- Arabic labels: set `direction="rtl"` on SVG text and use a font with Arabic glyphs (Tajawal, Cairo, Noto). Keep labels to 1-3 words; the narration carries the rest.
+- Voice: use the narration TTS available in the session (check credit first and never buy it for the user), or the user's own recording, or render silent with captions and say so.
+- Platform setup for ChatGPT, Gemini and Qwen: see `../explainer-video-generator/platforms/README.md`, which applies the same way.
