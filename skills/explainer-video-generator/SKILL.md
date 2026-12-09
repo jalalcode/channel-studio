@@ -20,7 +20,7 @@ Design and render professional vertical explainer videos (Shorts/Reels style): m
 
 ## Workflow (outline first, then stage by stage)
 1. **Outline:** from the user's topic or lesson, write the 5 sections. For each, give a title, the on-screen text, 2–3 caption lines and a duration (total 30–60 s). Show the outline and wait for approval, unless the user says "do it all at once".
-2. **Spec:** write `spec.json` (format documented at the top of `scripts/build_short.py`; worked examples: `examples/makeup-lesson-1.1.json` and `examples/noor/spec.json` and `examples/tanger-med/spec.json` (Moroccan Darija, map pins); each has a `draw_images.py` for its illustrations).
+2. **Spec:** write `spec.json` (format documented at the top of `scripts/build_short.py`; worked examples: `examples/noor/spec.json` and `examples/tanger-med/spec.json` (Moroccan Darija, map pins); each has a `draw_images.py` for its illustrations).
    - Only use facts the user gave or that you verified; numbers in dials must be true.
    - Images: use the user's own assets or drawn diagrams. If an image is a drawing, mark it with `"label": "رسم توضيحي"`.
    - **Illustrations are phone-size:** draw them portrait at 1080×1920, and they fill the whole screen behind the text (cover plus a slow push-in). Keep the main subject in y 700–1100. Put no drawn text in the title column (x 130–880, y 290–1260). Put labels at x > 900 or use `pins`. Landscape or cropped images fall back to large cards.
